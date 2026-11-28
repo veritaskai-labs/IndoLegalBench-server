@@ -119,6 +119,20 @@ class TestHeader:
         assert b"Dibuat 1 Desember 2026" in isi
         assert b"Dibuat 30 November 2026" not in isi
 
+    @pytest.mark.parametrize(
+        ("bahasa", "baris", "bukan"),
+        [
+            (ReportLanguage.ID, b"Bahasa: Indonesia", b"Language: English"),
+            (ReportLanguage.EN, b"Language: English", b"Bahasa: Indonesia"),
+        ],
+    )
+    def test_pdf_tren_mencatat_bahasanya_di_bagian_atas(self, bahasa, baris, bukan):
+        """Positif (PBI-26 SCRUM-355 J2): bahasa tercatat di dalam berkas, bukan hanya di namanya."""
+        isi = _pdf(_tren(), language=bahasa)
+
+        assert baris in isi
+        assert bukan not in isi
+
     def test_bahasa_inggris_memakai_label_dan_titik_desimal_inggris(self):
         """Positif: bahasa disiapkan untuk PBI-26 (SCRUM-355); bawaan endpoint adalah Inggris."""
         # Act

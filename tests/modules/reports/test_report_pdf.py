@@ -479,4 +479,41 @@ def test_nama_berkas_memakai_id_laporan_bukan_judul():
     nama = report_pdf_filename(_laporan(title='a"; rm -rf'))
 
     # Assert
-    assert nama == "laporan-00000000-0000-0000-0000-0000000000a1.pdf"
+    assert nama == "laporan-00000000-0000-0000-0000-0000000000a1-id.pdf"
+
+
+# --- PBI-26 SCRUM-355: bahasa dicatat di PDF dan nama berkasnya ----------------
+
+
+@pytest.mark.parametrize(
+    ("bahasa", "baris", "bukan"),
+    [
+        (ReportLanguage.ID, b"Bahasa: Indonesia", b"Language: English"),
+        (ReportLanguage.EN, b"Language: English", b"Bahasa: Indonesia"),
+    ],
+)
+def test_pdf_mencatat_bahasanya_di_bagian_atas(bahasa, baris, bukan):
+    """Positif (J2): pembaca PDF tahu bahasanya tanpa melihat nama berkas."""
+    isi = _pdf(_laporan(language=bahasa))
+
+    assert baris in isi
+    assert bukan not in isi
+
+
+def test_nama_berkas_versi_inggris_berakhiran_en():
+    nama = report_pdf_filename(_laporan(language=ReportLanguage.EN))
+
+    assert nama == "laporan-00000000-0000-0000-0000-0000000000a1-en.pdf"
+
+
+def test_pdf_inggris_tidak_menerjemahkan_judul_dan_istilah_hukum():
+    """Edge (AC3, AC4): judul dan kode kasus tulisan pengguna tetap apa adanya di versi Inggris."""
+    judul = "Pasal 1 Undang-Undang 8/1999 jo. PP 2/2020"
+    kasus = ReportCaseBasisRead(
+        case_code="UU-ITE-Pasal-27", case_version_no=1, split_tag=SplitTag.TEST
+    )
+
+    isi = _pdf(_laporan(language=ReportLanguage.EN, title=judul, case_basis=[kasus]))
+
+    assert judul.encode() in isi
+    assert b"UU-ITE-Pasal-27 v1" in isi
