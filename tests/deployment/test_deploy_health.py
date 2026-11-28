@@ -71,11 +71,20 @@ def test_deploy_passes_once_the_new_api_turns_healthy(tmp_path):
 
 
 @needs_bash
-def test_deploy_fails_and_shows_logs_when_the_api_is_unhealthy(tmp_path):
+def test_deploy_fails_and_points_to_the_logs_on_the_vm_when_the_api_is_unhealthy(tmp_path):
     result = _wait(tmp_path, ["starting", "unhealthy"])
     assert result.returncode == 1
     assert "status: unhealthy" in result.stderr
-    assert "log terakhir api" in result.stderr
+    assert "docker compose logs" in result.stderr
+
+
+@needs_bash
+def test_deploy_never_copies_api_logs_into_the_ci_log(tmp_path):
+    """Edge: deploy.sh runs over SSH, so whatever it prints lands in the GitHub Actions log.
+    The API access log holds the /auth/callback query string with the OIDC `code` and
+    `state`. If the log tail is printed, anyone who can read the workflow run sees them."""
+    result = _wait(tmp_path, ["starting", "unhealthy"])
+    assert "log terakhir api" not in result.stdout + result.stderr
 
 
 @needs_bash
