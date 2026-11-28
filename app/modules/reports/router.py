@@ -63,6 +63,7 @@ from app.modules.reports.eligible_sessions import (
     SessionValidity,
 )
 from app.modules.reports.models import MeasurementFilter, ReportLanguage, ScoreScope
+from app.modules.reports.output_language import output_language
 from app.modules.reports.report_generation import ReportGenerator
 from app.modules.reports.report_validation import ReportValidator
 from app.modules.reports.schemas import (
@@ -304,9 +305,9 @@ def get_trend(
 )
 def download_trend_pdf(
     query: TrendQuery = Depends(trend_query),
-    language: ReportLanguage = Query(
-        default=ReportLanguage.EN,
-        description="Bahasa PDF: `en` (bawaan) atau `id`. Disiapkan untuk PBI-26.",
+    language: ReportLanguage | None = Query(
+        default=None,
+        description="Bahasa PDF: `en` atau `id`. Tanpa parameter: Inggris (PBI-26 AC1).",
     ),
     user: CurrentUser = Depends(_trend_roles),
     service: TrendService = Depends(get_trend_service),
@@ -319,8 +320,9 @@ def download_trend_pdf(
     ditolak 403 sebelum sesi dibaca.
     """
     trend = _trend_read(query, user, service)
-    isi = renderer.render(trend, language=language, generated_at=now)
-    nama_berkas = trend_pdf_filename(trend, language=language, generated_at=now)
+    bahasa = output_language(language)
+    isi = renderer.render(trend, language=bahasa, generated_at=now)
+    nama_berkas = trend_pdf_filename(trend, language=bahasa, generated_at=now)
     return Response(
         content=isi,
         media_type="application/pdf",
@@ -362,10 +364,15 @@ def get_report(
 )
 def download_report_pdf(
     report_id: uuid.UUID,
+    language: ReportLanguage | None = Query(
+        default=None,
+        description="Bahasa PDF: `en` atau `id`. Tanpa parameter: bahasa yang tercatat di laporan.",
+    ),
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(get_current_user),
 ) -> Response:
-    isi, nama_berkas = history.report_pdf(db, report_id, user)
+    """PDF laporan; bahasanya dicatat di nama berkas dan di bagian atas PDF (PBI-26)."""
+    isi, nama_berkas = history.report_pdf(db, report_id, user, language)
     return Response(
         content=isi,
         media_type="application/pdf",
@@ -597,11 +604,16 @@ _SCORE_FILE_RESPONSES = {
 )
 def download_session_score_file(
     session_id: uuid.UUID,
+    language: ReportLanguage | None = Query(
+        default=None,
+        description="Bahasa berkas: `en` atau `id`. Tanpa parameter: Inggris (PBI-26 AC1). "
+        "Berkas tiap bahasa disimpan sendiri, bahasanya tercatat di nama berkas.",
+    ),
     user: CurrentUser = Depends(get_current_user),
     service: SessionScoreFileService = Depends(get_score_file_service),
 ) -> Response:
     berkas = service.download(
-        session_id, user_id=user.user_id, role=user.role, language=ReportLanguage.ID
+        session_id, user_id=user.user_id, role=user.role, language=output_language(language)
     )
     return Response(
         content=berkas.content,

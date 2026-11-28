@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.modules.reports import repository
 from app.modules.reports.access import sees_product_mapping, visibility_for, visible_case_code
 from app.modules.reports.models import ProductLabelMode, Report, ReportLanguage, ReportResult
+from app.modules.reports.output_language import output_language
 from app.modules.reports.pdf import ReportPdfRenderer, report_pdf_filename
 from app.modules.reports.repository import ReportContents
 from app.modules.reports.schemas import (
@@ -59,7 +60,7 @@ def get_report(db: Session, report_id: uuid.UUID, user: CurrentUser) -> ReportDe
     """
     report = readable_report(db, report_id, user)
     contents = repository.contents(db, report)
-    detail = _detail(report, contents, user)
+    detail = _detail(report, contents, user, language=report.language)
     if not sees_product_mapping(user.role, report.product_label_mode):
         return detail
     names = repository.product_names(db, [session.product_id for session in contents.sessions])
@@ -90,15 +91,20 @@ def report_pdf(
     """PDF dan nama berkasnya, dari ReportDetail yang sama dengan halaman web (D3 langkah 13-15).
 
     Aturan baca ikut get_report (readable_report), jadi laporan yang tidak boleh dibuka juga
-    tidak bisa diunduh. Bahasa PDF mengikuti reports.language (disiapkan untuk PBI-26).
+    tidak bisa diunduh. Bahasa PDF: yang diminta, lalu reports.language (PBI-26, SCRUM-355).
+    Isi laporan tetap beku; bahasa hanya mengubah label PDF, jadi laporan Indonesia boleh
+    diunduh dalam bahasa Inggris tanpa membuat laporan baru (PO, 28 Nov).
     """
     report = readable_report(db, report_id, user)
     # PDF dibagikan ke luar, jadi dibuat tanpa pemetaan kode ke nama asli walau pembacanya Admin.
-    detail = _detail(report, repository.contents(db, report), user)
+    bahasa = output_language(language, recorded=report.language)
+    detail = _detail(report, repository.contents(db, report), user, language=bahasa)
     return _PDF.render(detail), report_pdf_filename(detail)
 
 
-def _detail(report: Report, contents: ReportContents, user: CurrentUser) -> ReportDetail:
+def _detail(
+    report: Report, contents: ReportContents, user: CurrentUser, *, language: ReportLanguage
+) -> ReportDetail:
     # AC9: di mode kode, siapa pun pembacanya, laporan tidak boleh membuka produk di balik
     # kode. PDF yang diunduh Admin pun dibagikan ke luar, jadi aturannya tidak per peran.
     anonim = report.product_label_mode is ProductLabelMode.CODE
@@ -121,7 +127,7 @@ def _detail(report: Report, contents: ReportContents, user: CurrentUser) -> Repo
             **ReportSummary.from_report(
                 report, [session.product_label for session in contents.sessions]
             ).model_dump(),
-            "language": report.language,
+            "language": language,
             "measurement_filter": report.measurement_filter,
             "product_label_mode": report.product_label_mode,
             "rubric_version_no": contents.rubric_version_no,

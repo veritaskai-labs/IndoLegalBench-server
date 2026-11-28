@@ -52,8 +52,8 @@ def _url(data) -> str:
 
 class TestDownload:
     def test_sesi_layak_diunduh_sebagai_berkas_csv(self, as_role, layak):
-        # Act
-        respons = as_role(Role.VIEWER).get(_url(layak))
+        # Act: berkas Indonesia diminta eksplisit; bawaannya Inggris sejak SCRUM-355 (AC1).
+        respons = as_role(Role.VIEWER).get(_url(layak), params={"language": "id"})
 
         # Assert
         sesi_id = layak.record.facts.session_id
