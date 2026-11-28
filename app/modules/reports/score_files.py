@@ -35,6 +35,7 @@ from app.modules.reports.comparison_rules import (
     CaseRef,
     eligibility_problems,
 )
+from app.modules.reports.models import ReportLanguage
 from app.modules.reports.report_scoring import GradedCase
 from app.modules.reports.score_csv import ScoreCsvRow, ScoreCsvSession, render_score_csv
 from app.modules.reports.session_record import SessionRecord
@@ -216,7 +217,7 @@ class SessionScoreFileService:
         if not baris:
             raise _tolak((NO_VISIBLE_CASES,))
 
-        isi = render_score_csv(_catatan_sesi(data), baris)
+        isi = render_score_csv(_catatan_sesi(data), baris, ReportLanguage.ID)
         berkas = ScoreFile(
             session_id=session_id,
             file_name=score_file_name(session_id),
