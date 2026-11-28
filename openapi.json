@@ -340,6 +340,57 @@
         }
       }
     },
+    "/me/language": {
+      "patch": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Simpan bahasa antarmuka pengguna yang sedang login",
+        "operationId": "update_my_language_me_language_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserLanguageUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Tidak ada sesi aktif (`UNAUTHENTICATED`), atau sesi sudah melewati batas idle (`SESSION_EXPIRED`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/users": {
       "get": {
         "tags": [
@@ -12179,6 +12230,15 @@
         "title": "JudgeProviderUpdate",
         "description": "PATCH dibatasi kredensial, harga, dan anggaran (keputusan PO K5, 7 Nov).\n\nNama, jenis, URL, dan model dirujuk sesi lama, jadi tidak bisa diganti; aktif atau\nnonaktif lewat endpoint sendiri. Kolomnya NOT NULL, jadi null eksplisit ditolak."
       },
+      "Language": {
+        "type": "string",
+        "enum": [
+          "en",
+          "id"
+        ],
+        "title": "Language",
+        "description": "Bahasa yang didukung. Bawaan Inggris (PBI-26 AC1)."
+      },
       "LastTestStatus": {
         "type": "string",
         "enum": [
@@ -13413,6 +13473,9 @@
           },
           "role": {
             "$ref": "#/components/schemas/Role"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
           }
         },
         "type": "object",
@@ -13420,7 +13483,8 @@
           "id",
           "name",
           "email",
-          "role"
+          "role",
+          "language"
         ],
         "title": "MeResponse"
       },
@@ -18191,6 +18255,18 @@
           "role"
         ],
         "title": "UserCreateRequest"
+      },
+      "UserLanguageUpdateRequest": {
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          }
+        },
+        "type": "object",
+        "required": [
+          "language"
+        ],
+        "title": "UserLanguageUpdateRequest"
       },
       "UserResponse": {
         "properties": {
