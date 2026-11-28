@@ -80,19 +80,21 @@ def test_berkas_skor_berisi_kasus_produk_skor_jenis_dan_catatan_versi(dunia):
     # Assert
     assert respons.status_code == 200, respons.text
     assert respons.headers["content-type"].startswith("text/csv")
-    nama = f'filename="skor-{dunia.otomatis.id}.csv"'
+    nama = f'filename="skor-{dunia.otomatis.id}-id.csv"'
     assert respons.headers["content-disposition"] == f"attachment; {nama}"
     baris = baris_csv(respons.content)
     assert list(baris[0]) == KOLOM
     assert {
         (b["Produk"], b["Jenis Pengukuran"], b["Versi Kasus"], b["Versi Rubrik"]) for b in baris
-    } == {("AiYU", "automatic", "1", "1")}
+    } == {("AiYU", "Otomatis", "1", "1")}
     assert {(b["Versi Model Produk"], b["Model Penilai"], b["Uji Coba"]) for b in baris} == {
         ("aiyu-2026-11", "judge-qa-1", "tidak")
     }
-    assert all(re.fullmatch(r"\d\.\d\d", b["Skor LLM"]) for b in baris)
+    # Berkas Indonesia memakai koma desimal (AC5, SCRUM-355); nilainya tetap sama dengan JSON.
+    assert all(re.fullmatch(r"\d,\d\d", b["Skor LLM"]) for b in baris)
     assert {b["Kasus"]: (b["Skor Deterministik"], b["Skor LLM"]) for b in baris} == {
-        k["case_code"]: (k["det_score"], k["llm_score"]) for k in ditelusuri
+        k["case_code"]: (k["det_score"].replace(".", ","), k["llm_score"].replace(".", ","))
+        for k in ditelusuri
     }
 
 
@@ -108,7 +110,7 @@ def test_sesi_manual_uji_coba_ditandai_di_setiap_baris(dunia):
     # Assert
     assert len(baris) == len(KASUS)
     assert {(b["Jenis Pengukuran"], b["Uji Coba"], b["Versi Model Produk"]) for b in baris} == {
-        ("manual", "ya", "tidak tercatat")
+        ("Manual", "ya", "tidak tercatat")
     }
 
 
@@ -336,3 +338,26 @@ def test_berkas_disimpan_sekali_dan_nilai_ulang_menambah_berkas_tanpa_mengubah_y
         select(SessionScoreFile.content).where(SessionScoreFile.session_id == dunia.otomatis.id)
     ).all()
     assert sorted(tersimpan) == sorted([pertama, sesudah_nilai_ulang])
+
+
+def test_berkas_indonesia_dan_inggris_tersimpan_terpisah_dengan_bahasa_di_namanya(dunia):
+    """Positif: PBI-26 SCRUM-355 J2 di PostgreSQL. Berkas ID dan EN sesi yang sama menjadi dua
+    baris (isi beda, unik session_id + sha256); unduhan ulang bahasa yang sama tidak menambah
+    baris, dan trigger insert-only tidak terpicu karena tidak ada UPDATE."""
+    # Arrange
+    klien = dunia.sebagai(ADMIN)
+    url = f"/reports/sessions/{dunia.otomatis.id}/csv"
+
+    # Act
+    indonesia = klien.get(url, params={"language": "id"})
+    inggris = klien.get(url, params={"language": "en"})
+    inggris_lagi = klien.get(url)
+
+    # Assert
+    assert [r.status_code for r in (indonesia, inggris, inggris_lagi)] == [200, 200, 200]
+    assert inggris_lagi.content == inggris.content
+    assert baris_csv(inggris.content)[0]["Measurement Type"] == "Automatic"
+    nama = dunia.db.scalars(
+        select(SessionScoreFile.file_name).where(SessionScoreFile.session_id == dunia.otomatis.id)
+    ).all()
+    assert sorted(nama) == [f"skor-{dunia.otomatis.id}-en.csv", f"skor-{dunia.otomatis.id}-id.csv"]

@@ -468,7 +468,8 @@ def detail_kasus(d: Dunia, laporan: dict, hasil: dict, kode: str, oleh: Orang = 
 
 
 def unduh_skor(d: Dunia, sesi_id, oleh: Orang = ADMIN):
-    return d.sebagai(oleh).get(f"/reports/sessions/{sesi_id}/csv")
+    # Berkas Indonesia diminta eksplisit: bawaannya Inggris sejak PBI-26 SCRUM-355 (AC1).
+    return d.sebagai(oleh).get(f"/reports/sessions/{sesi_id}/csv", params={"language": "id"})
 
 
 def baris_csv(isi: bytes) -> list[dict[str, str]]:
