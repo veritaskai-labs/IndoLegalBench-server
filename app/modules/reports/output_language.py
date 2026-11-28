@@ -19,4 +19,7 @@ def output_language(
     recorded: ReportLanguage | None = None,
     account: ReportLanguage | None = None,
 ) -> ReportLanguage:
-    raise NotImplementedError
+    for pilihan in (requested, recorded, account):
+        if pilihan is not None:
+            return pilihan
+    return ReportLanguage.EN
