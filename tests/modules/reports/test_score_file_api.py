@@ -56,7 +56,7 @@ class TestDownload:
         assert respons.status_code == 200
         assert respons.headers["content-type"] == "text/csv; charset=utf-8"
         assert respons.headers["content-disposition"] == (
-            f'attachment; filename="skor-{sesi_id}.csv"'
+            f'attachment; filename="skor-{sesi_id}-id.csv"'
         )
         teks = respons.content.decode("utf-8-sig")
         assert teks.splitlines()[0].startswith("Kasus,Versi Kasus,Produk")
