@@ -65,7 +65,9 @@ wait_until_healthy() {
     sleep 5
   done
   echo "$service is not healthy after deploy (status: ${status:-unknown})" >&2
-  docker compose logs --tail 40 "$service" >&2
+  # Not the log itself: this output lands in the CI log, and the API access log
+  # holds the /auth/callback query string (OIDC code and state).
+  echo "Read the logs on the VM: docker compose logs --tail 100 $service" >&2
   exit 1
 }
 
