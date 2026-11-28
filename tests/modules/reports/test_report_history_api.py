@@ -180,7 +180,7 @@ def test_unduh_pdf_sebagai_lampiran(client, db_session, laporan):
     assert respons.status_code == 200
     assert respons.headers["content-type"] == "application/pdf"
     assert respons.headers["content-disposition"] == (
-        f'attachment; filename="laporan-{report.id}.pdf"'
+        f'attachment; filename="laporan-{report.id}-{report.language.value}.pdf"'
     )
     assert respons.content.startswith(b"%PDF")
 

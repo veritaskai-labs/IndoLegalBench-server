@@ -513,7 +513,7 @@ def test_report_pdf_mencetak_hasil_beku_yang_sama_dengan_detail(repo, monkeypatc
     detail = renderer.render.call_args.args[0]
     assert (detail.id, detail.rubric_version_no) == (laporan.id, 4)
     assert isi == b"%PDF-palsu"
-    assert nama == f"laporan-{laporan.id}.pdf"
+    assert nama == f"laporan-{laporan.id}-id.pdf"
 
 
 def test_report_pdf_memakai_aturan_baca_yang_sama(repo, monkeypatch):

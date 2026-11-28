@@ -38,6 +38,7 @@ from app.modules.reports.comparison_rules import (
 )
 from app.modules.reports.models import ReportLanguage, ScoreScope
 from app.modules.reports.pdf_common import (
+    COMMON_LABELS,
     DEFAULT_LOGO_PATH,
     WIB,
     created_text,
@@ -313,6 +314,7 @@ class TrendPdfRenderer:
             f"{label.case_type}: {label.scopes[trend.score_scope]}",
             f"{label.range}: {label.ranges[trend.range]}",
             created_text(generated_at, language),
+            COMMON_LABELS[language].language,
         ]
         kepala = [
             logo(self.logo_path, styles),

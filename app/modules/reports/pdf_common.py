@@ -32,12 +32,15 @@ _CENT = Decimal("0.01")
 class CommonLabels:
     created: str
     contact: str
+    # Bahasa berkas dicatat di dalam PDF juga, bukan hanya di nama berkasnya (SCRUM-355 J2).
+    language: str
     months: tuple[str, ...]
 
 
 COMMON_LABELS: dict[ReportLanguage, CommonLabels] = {
     ReportLanguage.ID: CommonLabels(
         created="Dibuat",
+        language="Bahasa: Indonesia",
         contact=f"Untuk mendapatkan isi kasus, kirim email ke {CONTACT_EMAIL}.",
         months=(
             "Januari",
@@ -56,6 +59,7 @@ COMMON_LABELS: dict[ReportLanguage, CommonLabels] = {
     ),
     ReportLanguage.EN: CommonLabels(
         created="Created",
+        language="Language: English",
         contact=f"To get the case contents, email {CONTACT_EMAIL}.",
         months=(
             "January",

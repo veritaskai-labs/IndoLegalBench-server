@@ -39,6 +39,7 @@ from app.modules.reports.models import (
     ScoreSplit,
 )
 from app.modules.reports.pdf_common import (
+    COMMON_LABELS,
     DEFAULT_LOGO_PATH,
     KOSONG,
     contact,
@@ -161,8 +162,9 @@ _LABELS: dict[ReportLanguage, _Labels] = {
 
 
 def report_pdf_filename(report: ReportDetail) -> str:
-    # Judul diketik pengguna, jadi tidak dipakai di header Content-Disposition.
-    return f"laporan-{report.id}.pdf"
+    # Judul diketik pengguna, jadi tidak dipakai di header Content-Disposition; bahasanya
+    # dicatat di nama berkas (SCRUM-355 J2), sama dengan PDF tren.
+    return f"laporan-{report.id}-{report.language.value}.pdf"
 
 
 class ReportPdfRenderer:
@@ -201,6 +203,7 @@ class ReportPdfRenderer:
             if report.judge_model_name
             else None,
             f"{label.case_basis}: {report.case_basis_count}",
+            COMMON_LABELS[report.language].language,
         ]
         kepala = [logo(self.logo_path, styles), Paragraph(escape(report.title), styles["Title"])]
         kepala.append(Paragraph(" · ".join(i for i in info if i), styles["Normal"]))
