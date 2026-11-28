@@ -124,6 +124,7 @@ def test_happy_path_sets_httponly_samesite_cookie_and_me(client, db_session):
         "name": "Contributor One",
         "email": "author@veritask.test",
         "role": "contributor",
+        "language": "en",
     }
     refreshed = me.headers.get("set-cookie", "").lower()
     assert "veritask_session=" in refreshed
