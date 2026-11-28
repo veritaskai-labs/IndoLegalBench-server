@@ -110,7 +110,8 @@ def test_sesi_layak_menghasilkan_satu_berkas_csv_bernama_sesinya():
     sesi_id = data.record.facts.session_id
     assert berkas.session_id == sesi_id
     assert berkas.file_name == f"skor-{sesi_id}.csv"
-    assert [b["Skor Deterministik"] for b in _baris(berkas)] == ["0.80"]
+    # Berkas masih bahasa Indonesia di sini (koma desimal, AC5); bahasa diatur di slice berikut.
+    assert [b["Skor Deterministik"] for b in _baris(berkas)] == ["0,80"]
 
 
 def test_nama_berkas_mengikuti_id_sesi():
@@ -152,7 +153,7 @@ def test_sesi_manual_ditandai_manual_dan_uji_coba_ditandai():
     berkas, _ = _unduh(_data(rekaman))
 
     baris = _baris(berkas)[0]
-    assert baris["Jenis Pengukuran"] == "manual"
+    assert baris["Jenis Pengukuran"] == "Manual"
     assert baris["Uji Coba"] == "ya"
 
 

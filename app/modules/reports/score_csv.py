@@ -51,25 +51,52 @@ class CsvLabels:
     decimal_separator: str
 
 
-CSV_LABELS: dict[ReportLanguage, CsvLabels] = {}
-
-# Stub red: teks lama satu bahasa masih dipakai sampai CSV_LABELS diisi.
-TIDAK_TERCATAT = "tidak tercatat"
-_DINILAI = "dinilai"
-_TIDAK_DINILAI = "tidak dinilai"
-HEADER = [
-    "Kasus",
-    "Versi Kasus",
-    "Produk",
-    "Jenis Pengukuran",
-    "Status Penilaian",
-    "Skor Deterministik",
-    "Skor LLM",
-    "Versi Rubrik",
-    "Versi Model Produk",
-    "Model Penilai",
-    "Uji Coba",
-]
+CSV_LABELS: dict[ReportLanguage, CsvLabels] = {
+    ReportLanguage.ID: CsvLabels(
+        header=(
+            "Kasus",
+            "Versi Kasus",
+            "Produk",
+            "Jenis Pengukuran",
+            "Status Penilaian",
+            "Skor Deterministik",
+            "Skor LLM",
+            "Versi Rubrik",
+            "Versi Model Produk",
+            "Model Penilai",
+            "Uji Coba",
+        ),
+        graded="dinilai",
+        not_graded="tidak dinilai",
+        yes="ya",
+        no="tidak",
+        not_recorded="tidak tercatat",
+        kinds={MeasurementKind.AUTOMATIC: "Otomatis", MeasurementKind.MANUAL: "Manual"},
+        decimal_separator=",",
+    ),
+    ReportLanguage.EN: CsvLabels(
+        header=(
+            "Case",
+            "Case Version",
+            "Product",
+            "Measurement Type",
+            "Grading Status",
+            "Deterministic Score",
+            "LLM Score",
+            "Rubric Version",
+            "Product Model Version",
+            "Judge Model",
+            "Trial",
+        ),
+        graded="graded",
+        not_graded="not graded",
+        yes="yes",
+        no="no",
+        not_recorded="not recorded",
+        kinds={MeasurementKind.AUTOMATIC: "Automatic", MeasurementKind.MANUAL: "Manual"},
+        decimal_separator=".",
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -106,31 +133,30 @@ def neutralize_cell(value: str) -> str:
     return "'" + value if berbahaya else value
 
 
-def _atau_tidak_tercatat(value: str) -> str:
-    return value or TIDAK_TERCATAT
-
-
-def _skor(value: Decimal | None) -> str:
+def _skor(value: Decimal | None, label: CsvLabels) -> str:
     """Dua desimal, dibulatkan setengah ke atas seperti tampilan skor lainnya."""
     if value is None:
         return ""
-    return str(value.quantize(_CENT, rounding=ROUND_HALF_UP))
+    return str(value.quantize(_CENT, rounding=ROUND_HALF_UP)).replace(".", label.decimal_separator)
 
 
-def _sel(row: ScoreCsvRow, session: ScoreCsvSession) -> list[str]:
-    """Satu baris berkas, urutannya sama dengan HEADER, setiap sel sudah dinetralkan."""
+def _sel(row: ScoreCsvRow, session: ScoreCsvSession, label: CsvLabels) -> list[str]:
+    """Satu baris berkas, urutannya sama dengan header, setiap sel sudah dinetralkan.
+
+    Label sistem tidak dinetralkan di sini; tes menjaga tidak ada yang mirip formula.
+    """
     nilai = [
         row.case_code,
-        _atau_tidak_tercatat(row.case_version),
+        row.case_version or label.not_recorded,
         session.product_name,
-        MeasurementKind(session.measurement_kind).value,
-        _DINILAI if row.graded else _TIDAK_DINILAI,
-        _skor(row.det_score),
-        _skor(row.llm_score),
-        _atau_tidak_tercatat(session.rubric_version),
-        _atau_tidak_tercatat(session.product_model_version),
-        _atau_tidak_tercatat(session.judge_model_version),
-        "ya" if session.trial else "tidak",
+        label.kinds[MeasurementKind(session.measurement_kind)],
+        label.graded if row.graded else label.not_graded,
+        _skor(row.det_score, label),
+        _skor(row.llm_score, label),
+        session.rubric_version or label.not_recorded,
+        session.product_model_version or label.not_recorded,
+        session.judge_model_version or label.not_recorded,
+        label.yes if session.trial else label.no,
     ]
     return [neutralize_cell(sel) for sel in nilai]
 
@@ -141,7 +167,8 @@ def render_score_csv(
     """Byte berkas CSV: header lalu satu baris per kasus, UTF-8 dengan BOM untuk Excel."""
     buffer = io.StringIO()
     penulis = csv.writer(buffer)
-    penulis.writerow(HEADER)
+    label = CSV_LABELS[language]
+    penulis.writerow(label.header)
     for row in rows:
-        penulis.writerow(_sel(row, session))
+        penulis.writerow(_sel(row, session, label))
     return buffer.getvalue().encode("utf-8-sig")

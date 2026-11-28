@@ -60,7 +60,7 @@ class TestDownload:
         )
         teks = respons.content.decode("utf-8-sig")
         assert teks.splitlines()[0].startswith("Kasus,Versi Kasus,Produk")
-        assert "0.80" in teks
+        assert '"0,80"' in teks
 
     @pytest.mark.parametrize("role", list(Role))
     def test_semua_peran_yang_login_boleh_mengunduh(self, as_role, layak, role):
