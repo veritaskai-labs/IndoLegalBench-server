@@ -6094,11 +6094,18 @@
             "in": "query",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/ReportLanguage",
-              "description": "Bahasa PDF: `en` (bawaan) atau `id`. Disiapkan untuk PBI-26.",
-              "default": "en"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ReportLanguage"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bahasa PDF: `en` atau `id`. Tanpa parameter: Inggris (PBI-26 AC1).",
+              "title": "Language"
             },
-            "description": "Bahasa PDF: `en` (bawaan) atau `id`. Disiapkan untuk PBI-26."
+            "description": "Bahasa PDF: `en` atau `id`. Tanpa parameter: Inggris (PBI-26 AC1)."
           },
           {
             "name": "product_id",
@@ -6245,6 +6252,7 @@
           "reports"
         ],
         "summary": "Unduh laporan sebagai PDF",
+        "description": "PDF laporan; bahasanya dicatat di nama berkas dan di bagian atas PDF (PBI-26).",
         "operationId": "download_report_pdf_reports__report_id__pdf_get",
         "parameters": [
           {
@@ -6256,6 +6264,24 @@
               "format": "uuid",
               "title": "Report Id"
             }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ReportLanguage"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bahasa PDF: `en` atau `id`. Tanpa parameter: bahasa yang tercatat di laporan.",
+              "title": "Language"
+            },
+            "description": "Bahasa PDF: `en` atau `id`. Tanpa parameter: bahasa yang tercatat di laporan."
           }
         ],
         "responses": {
@@ -6806,6 +6832,24 @@
               "format": "uuid",
               "title": "Session Id"
             }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ReportLanguage"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bahasa berkas: `en` atau `id`. Tanpa parameter: Inggris (PBI-26 AC1). Berkas tiap bahasa disimpan sendiri, bahasanya tercatat di nama berkas.",
+              "title": "Language"
+            },
+            "description": "Bahasa berkas: `en` atau `id`. Tanpa parameter: Inggris (PBI-26 AC1). Berkas tiap bahasa disimpan sendiri, bahasanya tercatat di nama berkas."
           }
         ],
         "responses": {
