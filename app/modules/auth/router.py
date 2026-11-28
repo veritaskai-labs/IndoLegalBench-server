@@ -27,6 +27,7 @@ from app.modules.auth.schemas import (
     ErrorBody,
     MeResponse,
     UserCreateRequest,
+    UserLanguageUpdateRequest,
     UserResponse,
     UserUpdateRoleRequest,
 )
@@ -52,7 +53,13 @@ auth_router = APIRouter(tags=["auth"])
 
 
 def _me_body(user: CurrentUser) -> MeResponse:
-    return MeResponse(id=user.user_id, name=user.name, email=user.email, role=user.role)
+    return MeResponse(
+        id=user.user_id,
+        name=user.name,
+        email=user.email,
+        role=user.role,
+        language=user.language,
+    )
 
 
 # Dideklarasikan supaya ikut terbit di openapi.json. Tanpa ini kontrak
@@ -277,6 +284,20 @@ def deactivate_user(
 @admin_router.post("/{user_id}/activate", response_model=UserResponse)
 def activate_user(user_id: UUID, service: AuthService = Depends(get_auth_service)):
     return service.activate_member(target_user_id=user_id)
+
+
+@auth_router.patch(
+    "/me/language",
+    response_model=MeResponse,
+    summary="Simpan bahasa antarmuka pengguna yang sedang login",
+    responses=_SESSION_RESPONSES,
+)
+def update_my_language(
+    payload: UserLanguageUpdateRequest,
+    current_user: CurrentUser = Depends(get_current_user),
+    service: AuthService = Depends(get_auth_service),
+) -> MeResponse:
+    return MeResponse.model_validate(service.set_language(current_user.user_id, payload.language))
 
 
 router.include_router(auth_router)

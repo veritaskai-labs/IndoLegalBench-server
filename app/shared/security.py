@@ -18,6 +18,7 @@ from app.shared import request_context
 from app.shared.config import get_settings
 from app.shared.database import get_db
 from app.shared.exceptions import ForbiddenError, UnauthenticatedError
+from app.shared.locale import Language
 
 
 class Role(StrEnum):
@@ -46,11 +47,19 @@ REVIEWER_ROLES = frozenset({Role.CONTRIBUTOR})
 class CurrentUser:
     """Pengguna yang sedang login, dari sesi platform (bukan klaim IdP)."""
 
-    def __init__(self, user_id: uuid.UUID, name: str, email: str, role: Role) -> None:
+    def __init__(
+        self,
+        user_id: uuid.UUID,
+        name: str,
+        email: str,
+        role: Role,
+        language: Language = Language.EN,
+    ) -> None:
         self.user_id = user_id
         self.name = name
         self.email = email
         self.role = role
+        self.language = language
 
 
 # Header names are case-insensitive. PASSIVE_ACTIVITY is exact and case-sensitive.
@@ -93,6 +102,7 @@ def get_current_user(
         name=user.name,
         email=user.email,
         role=Role(user.role),
+        language=Language(user.language),
     )
     _ikat_aktor(request, db, current)
     return current

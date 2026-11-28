@@ -21,6 +21,7 @@ from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, String, Text, Uuid, 
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.shared.database import Base
+from app.shared.locale import Language
 from app.shared.security import Role
 
 
@@ -56,6 +57,15 @@ class User(Base):
     # seperti seed dan migration.
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=true()
+    )
+
+    # Bahasa antarmuka pilihan pengguna (PBI-26 AC1, AC7). Bawaan Inggris,
+    # termasuk untuk akun yang dibuat sebelum kolom ini ada.
+    language: Mapped[Language] = mapped_column(
+        Enum(Language, name="user_language_enum", values_callable=lambda x: [e.value for e in x]),
+        nullable=False,
+        default=Language.EN,
+        server_default=Language.EN.value,
     )
 
     created_at: Mapped[datetime] = mapped_column(
