@@ -23,6 +23,7 @@ from app.modules.reports.comparison_rules import (
     SESSION_NOT_GRADED,
     SESSION_RUN_FAILED,
 )
+from app.modules.reports.models import ReportLanguage
 from app.modules.reports.score_files import (
     NO_VISIBLE_CASES,
     SESSION_ARCHIVED,
@@ -80,11 +81,11 @@ class SimpananTiruan:
         return file
 
 
-def _unduh(*data, role=Role.ADMIN, sesi=None):
+def _unduh(*data, role=Role.ADMIN, sesi=None, language=ReportLanguage.ID):
     simpanan = SimpananTiruan()
     layanan = SessionScoreFileService(SumberTiruan(*data), simpanan)
     target = sesi or data[0].record.facts.session_id
-    return layanan.download(target, user_id=PENGUNDUH, role=role), simpanan
+    return layanan.download(target, user_id=PENGUNDUH, role=role, language=language), simpanan
 
 
 def _baris(berkas: ScoreFile) -> list[dict[str, str]]:
@@ -95,7 +96,9 @@ def _tolak(data, role=Role.ADMIN) -> tuple[ConflictError, SimpananTiruan]:
     simpanan = SimpananTiruan()
     layanan = SessionScoreFileService(SumberTiruan(data), simpanan)
     with pytest.raises(ConflictError) as galat:
-        layanan.download(data.record.facts.session_id, user_id=PENGUNDUH, role=role)
+        layanan.download(
+            data.record.facts.session_id, user_id=PENGUNDUH, role=role, language=ReportLanguage.ID
+        )
     return galat.value, simpanan
 
 
@@ -109,15 +112,19 @@ def test_sesi_layak_menghasilkan_satu_berkas_csv_bernama_sesinya():
 
     sesi_id = data.record.facts.session_id
     assert berkas.session_id == sesi_id
-    assert berkas.file_name == f"skor-{sesi_id}.csv"
-    # Berkas masih bahasa Indonesia di sini (koma desimal, AC5); bahasa diatur di slice berikut.
+    assert berkas.file_name == f"skor-{sesi_id}-id.csv"
+    # Berkas bahasa Indonesia memakai koma desimal (AC5).
     assert [b["Skor Deterministik"] for b in _baris(berkas)] == ["0,80"]
 
 
-def test_nama_berkas_mengikuti_id_sesi():
+@pytest.mark.parametrize("bahasa", list(ReportLanguage))
+def test_nama_berkas_mengikuti_id_sesi_dan_bahasanya(bahasa):
+    """J2 SCRUM-355: bahasa dicatat di nama berkas; hanya id dan kode bahasa, tanpa teks pengguna."""
     sesi_id = uuid.UUID("00000000-0000-0000-0000-000000000327")
 
-    assert score_file_name(sesi_id) == "skor-00000000-0000-0000-0000-000000000327.csv"
+    assert score_file_name(sesi_id, bahasa) == (
+        f"skor-00000000-0000-0000-0000-000000000327-{bahasa.value}.csv"
+    )
 
 
 def test_berkas_memuat_versi_kasus_versi_rubrik_dan_model():
@@ -266,7 +273,9 @@ def test_sesi_yang_tidak_ada_menghasilkan_404():
     layanan = SessionScoreFileService(SumberTiruan(), SimpananTiruan())
 
     with pytest.raises(NotFoundError):
-        layanan.download(uuid.uuid4(), user_id=PENGUNDUH, role=Role.ADMIN)
+        layanan.download(
+            uuid.uuid4(), user_id=PENGUNDUH, role=Role.ADMIN, language=ReportLanguage.ID
+        )
 
 
 # AC7: berkas yang diserahkan disimpan.
@@ -283,8 +292,10 @@ def test_unduhan_ulang_dengan_isi_sama_tidak_menambah_berkas_baru():
     simpanan = SimpananTiruan()
     layanan = SessionScoreFileService(SumberTiruan(data), simpanan)
 
-    pertama = layanan.download(data.record.facts.session_id, user_id=PENGUNDUH, role=Role.ADMIN)
-    kedua = layanan.download(data.record.facts.session_id, user_id=PENGUNDUH, role=Role.ADMIN)
+    sesi = data.record.facts.session_id
+
+    pertama = layanan.download(sesi, user_id=PENGUNDUH, role=Role.ADMIN, language=ReportLanguage.EN)
+    kedua = layanan.download(sesi, user_id=PENGUNDUH, role=Role.ADMIN, language=ReportLanguage.EN)
 
     assert kedua == pertama
     assert len(simpanan.berkas) == 1
@@ -413,3 +424,43 @@ def test_sesi_diterima_apa_adanya_tanpa_penilaian_ditolak_karena_belum_dinilai()
     assert galat.code == SESSION_NOT_GRADED
     assert [alasan["code"] for alasan in galat.details["reasons"]] == [SESSION_NOT_GRADED]
     assert simpanan.berkas == []
+
+
+# PBI-26 SCRUM-355: berkas dua bahasa (AC6), bahasa dicatat pada berkas (J2).
+
+
+def test_unduhan_bahasa_inggris_berisi_label_inggris_dan_nama_berakhiran_en():
+    data = _data()
+
+    berkas, _ = _unduh(data, language=ReportLanguage.EN)
+
+    assert berkas.file_name == f"skor-{data.record.facts.session_id}-en.csv"
+    baris = _baris(berkas)[0]
+    assert baris["Deterministic Score"] == "0.80"
+    assert baris["Grading Status"] == "graded"
+
+
+def test_berkas_indonesia_dan_inggris_sesi_yang_sama_tersimpan_sebagai_dua_berkas():
+    data = _data()
+    simpanan = SimpananTiruan()
+    layanan = SessionScoreFileService(SumberTiruan(data), simpanan)
+    sesi = data.record.facts.session_id
+
+    indonesia = layanan.download(
+        sesi, user_id=PENGUNDUH, role=Role.ADMIN, language=ReportLanguage.ID
+    )
+    inggris = layanan.download(sesi, user_id=PENGUNDUH, role=Role.ADMIN, language=ReportLanguage.EN)
+    lagi = layanan.download(sesi, user_id=PENGUNDUH, role=Role.ADMIN, language=ReportLanguage.ID)
+
+    assert [b.file_name for b, _, _ in simpanan.berkas] == [indonesia.file_name, inggris.file_name]
+    assert indonesia.sha256 != inggris.sha256
+    assert lagi == indonesia
+
+
+@pytest.mark.parametrize("role", [Role.VIEWER, Role.DEVELOPER_AI])
+def test_bahasa_tidak_mengubah_kasus_yang_boleh_dilihat_peran(dev_dan_test, role):
+    """Negatif: berkas Inggris tidak membuka kasus atau kode yang disembunyikan di berkas Indonesia."""
+    indonesia, _ = _unduh(dev_dan_test, role=role, language=ReportLanguage.ID)
+    inggris, _ = _unduh(dev_dan_test, role=role, language=ReportLanguage.EN)
+
+    assert [b["Kasus"] for b in _baris(indonesia)] == [b["Case"] for b in _baris(inggris)]

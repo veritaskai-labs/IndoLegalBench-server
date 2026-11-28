@@ -114,7 +114,7 @@ class ScoreFileStore(Protocol):
         ...
 
 
-def score_file_name(session_id: uuid.UUID) -> str:
+def score_file_name(session_id: uuid.UUID, language: ReportLanguage) -> str:
     """Satu sesi satu berkas; nama yang sama dengan yang dipakai halaman sesi."""
     return f"skor-{session_id}.csv"
 
@@ -203,7 +203,9 @@ class SessionScoreFileService:
         self._source = source
         self._store = store
 
-    def download(self, session_id: uuid.UUID, *, user_id: uuid.UUID, role: Role) -> ScoreFile:
+    def download(
+        self, session_id: uuid.UUID, *, user_id: uuid.UUID, role: Role, language: ReportLanguage
+    ) -> ScoreFile:
         """Berkas skor satu sesi untuk pengguna ini, setelah disimpan (AC5 sampai AC7)."""
         data = self._source.read(session_id)
         if data is None:
@@ -220,7 +222,7 @@ class SessionScoreFileService:
         isi = render_score_csv(_catatan_sesi(data), baris, ReportLanguage.ID)
         berkas = ScoreFile(
             session_id=session_id,
-            file_name=score_file_name(session_id),
+            file_name=score_file_name(session_id, language),
             content=isi,
             sha256=hashlib.sha256(isi).hexdigest(),
         )

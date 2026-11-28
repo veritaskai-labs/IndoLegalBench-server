@@ -600,7 +600,9 @@ def download_session_score_file(
     user: CurrentUser = Depends(get_current_user),
     service: SessionScoreFileService = Depends(get_score_file_service),
 ) -> Response:
-    berkas = service.download(session_id, user_id=user.user_id, role=user.role)
+    berkas = service.download(
+        session_id, user_id=user.user_id, role=user.role, language=ReportLanguage.ID
+    )
     return Response(
         content=berkas.content,
         media_type="text/csv; charset=utf-8",
