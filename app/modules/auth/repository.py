@@ -13,6 +13,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session as DbSession
 
 from app.modules.auth.models import User, UserSession
+from app.shared.locale import Language
 from app.shared.security import REVIEWER_ROLES, Role
 
 
@@ -129,6 +130,13 @@ def create_user(
 
 def update_user_role(db: DbSession, user: User, role: Role) -> User:
     user.role = role
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def update_user_language(db: DbSession, user: User, language: Language) -> User:
+    user.language = language
     db.commit()
     db.refresh(user)
     return user

@@ -33,6 +33,7 @@ from app.shared.exceptions import (
     UserNotRegisteredError,
     ValidationError,
 )
+from app.shared.locale import Language
 from app.shared.security import CurrentUser
 
 USER_NOT_FOUND = "User not found"
@@ -230,6 +231,15 @@ class AuthService:
             role=payload.role,
             zitadel_sub=None,
         )
+
+    def set_language(self, user_id: uuid.UUID, language: Language) -> User:
+        user = repository.get_user_by_id(self.db, user_id)
+        if not user:
+            raise NotFoundError(USER_NOT_FOUND)
+        # Memilih bahasa yang sama tidak menulis ke database.
+        if user.language == language:
+            return user
+        return repository.update_user_language(self.db, user, language)
 
     def update_member_role(
         self,
