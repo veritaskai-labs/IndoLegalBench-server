@@ -1,12 +1,16 @@
-"""GET /reports/sessions/{session_id}/csv. PBI-16 SCRUM-83 SCRUM-327.
+"""GET /reports/sessions/{session_id}/csv. PBI-16 SCRUM-83 SCRUM-327, PBI-26 SCRUM-355.
 
 Sumber data sesi diganti tiruan; penyimpanan memakai adapter SQL sungguhan di SQLite,
-jadi tes ini juga membuktikan berkas yang diserahkan tersimpan (AC7).
+jadi tes ini juga membuktikan berkas yang diserahkan tersimpan (AC7) dan bahasanya
+tercatat di nama berkas (SCRUM-355 J2). Jumlah statement SQL dihitung dengan listener
+before_cursor_execute pada koneksi tes.
 """
 
 import uuid
+from contextlib import contextmanager
 
 import pytest
+from sqlalchemy import event
 
 from app.main import app
 from app.modules.reports.dependencies import get_score_source
@@ -116,3 +120,84 @@ class TestRejection:
 
         # Assert
         assert respons.status_code == 401
+
+
+@contextmanager
+def _hitung_statement(db_session):
+    """Catat setiap statement SQL yang dikirim lewat koneksi sesi tes."""
+    catatan: list[str] = []
+    koneksi = db_session.connection()
+
+    def catat(_conn, _cursor, statement, *_args):
+        catatan.append(" ".join(statement.split()).lower())
+
+    event.listen(koneksi, "before_cursor_execute", catat)
+    try:
+        yield catatan
+    finally:
+        event.remove(koneksi, "before_cursor_execute", catat)
+
+
+class TestLanguage:
+    """PBI-26 SCRUM-355: CSV dalam bahasa yang diminta, bawaan Inggris (AC1, AC6)."""
+
+    @pytest.mark.parametrize(
+        ("params", "bahasa", "awal_header", "skor"),
+        [
+            ({"language": "id"}, "id", "Kasus,Versi Kasus,Produk", '"0,80"'),
+            ({"language": "en"}, "en", "Case,Case Version,Product", "0.80"),
+            # Edge (AC1, PO poin 5): tanpa parameter berkasnya Inggris.
+            ({}, "en", "Case,Case Version,Product", "0.80"),
+        ],
+        ids=["id", "en", "bawaan"],
+    )
+    def test_bahasa_berkas_mengikuti_parameter(
+        self, as_role, layak, params, bahasa, awal_header, skor
+    ):
+        respons = as_role(Role.VIEWER).get(_url(layak), params=params)
+
+        sesi_id = layak.record.facts.session_id
+        assert respons.status_code == 200
+        assert respons.headers["content-disposition"] == (
+            f'attachment; filename="skor-{sesi_id}-{bahasa}.csv"'
+        )
+        teks = respons.content.decode("utf-8-sig")
+        assert teks.splitlines()[0].startswith(awal_header)
+        assert skor in teks.splitlines()[1]
+
+    def test_bahasa_yang_tidak_didukung_ditolak_422(self, as_role, layak, db_session):
+        respons = as_role(Role.ADMIN).get(_url(layak), params={"language": "fr"})
+
+        assert respons.status_code == 422
+        assert db_session.query(SessionScoreFile).count() == 0
+
+    def test_berkas_indonesia_dan_inggris_tersimpan_sebagai_dua_baris(
+        self, as_role, layak, db_session
+    ):
+        client = as_role(Role.ADMIN)
+
+        client.get(_url(layak), params={"language": "id"})
+        client.get(_url(layak), params={"language": "en"})
+        client.get(_url(layak), params={"language": "id"})
+
+        sesi_id = layak.record.facts.session_id
+        nama = sorted(b.file_name for b in db_session.query(SessionScoreFile).all())
+        assert nama == [f"skor-{sesi_id}-en.csv", f"skor-{sesi_id}-id.csv"]
+
+    def test_unduhan_ulang_bahasa_yang_sama_tidak_menulis_lagi(self, as_role, layak, db_session):
+        """Performa: permintaan ulang hanya membaca berkas tersimpan, tanpa INSERT baru."""
+        client = as_role(Role.ADMIN)
+        client.get(_url(layak), params={"language": "en"})
+
+        with _hitung_statement(db_session) as ulang:
+            client.get(_url(layak), params={"language": "en"})
+        with _hitung_statement(db_session) as bahasa_lain:
+            client.get(_url(layak), params={"language": "id"})
+
+        def simpan(catatan):
+            return [s for s in catatan if s.startswith("insert into session_score_files")]
+
+        assert simpan(ulang) == []
+        assert len(simpan(bahasa_lain)) == 1
+        # Selain INSERT berkas, bahasa tidak menambah statement lain (dicatat di bukti PR).
+        assert len(bahasa_lain) - len(ulang) == 1

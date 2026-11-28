@@ -16,7 +16,13 @@ from app.modules.auth.seeds import ADMIN_SUB, AUTHOR_SUB, VIEWER_SUB, seed_users
 from app.modules.cases.models import SplitTag
 from app.modules.grading.models import RubricVersion
 from app.modules.reports import repository
-from app.modules.reports.models import ProductLabelMode, ReportStatus, ScoreScope, ScoreSplit
+from app.modules.reports.models import (
+    ProductLabelMode,
+    ReportLanguage,
+    ReportStatus,
+    ScoreScope,
+    ScoreSplit,
+)
 from tests import reports_factory as pabrik
 from tests.login import complete_login
 
@@ -288,3 +294,66 @@ def test_pdf_laporan_kode_untuk_admin_tidak_membuka_nama_asli(client, db_session
     assert respons.status_code == 200
     assert respons.headers["content-type"] == "application/pdf"
     assert b"Justisio" not in respons.content
+
+
+# --- PBI-26 SCRUM-355: PDF laporan dalam bahasa yang diminta -------------------
+
+
+def _laporan_indonesia(db_session, laporan):
+    """Laporan milik Viewer yang dibuat dalam bahasa Indonesia (seperti dari UI saat ini)."""
+    # Rubrik versi 1 sudah dibuat fixture laporan (version_no unik), jadi dipakai ulang.
+    rubrik = db_session.get(RubricVersion, laporan["milik_viewer"].rubric_version_id)
+    admin = db_session.get(User, rubrik.created_by)
+    sesi = pabrik.buat_sesi(db_session, admin, "Gemini ID")
+    viewer = laporan["milik_viewer"].created_by
+    return _simpan(db_session, admin, rubrik, sesi, viewer, language=ReportLanguage.ID)
+
+
+def test_pdf_tanpa_parameter_bahasa_mengikuti_bahasa_laporan(client, db_session, laporan):
+    """Positif (PO 28 Nov, poin 4): tanpa ?language= PDF memakai bahasa yang tercatat di laporan."""
+    indonesia = _laporan_indonesia(db_session, laporan)
+    complete_login(client, db_session, sub=VIEWER_SUB)
+
+    respons = client.get(f"/reports/{indonesia.id}/pdf")
+
+    assert respons.status_code == 200
+    assert respons.headers["content-disposition"] == (
+        f'attachment; filename="laporan-{indonesia.id}-id.pdf"'
+    )
+
+
+def test_pdf_laporan_indonesia_bisa_diunduh_dalam_bahasa_inggris(client, db_session, laporan):
+    """Positif (AC6): laporan beku tidak berubah; hanya bahasa tampilan PDF-nya yang diminta."""
+    indonesia = _laporan_indonesia(db_session, laporan)
+    complete_login(client, db_session, sub=VIEWER_SUB)
+
+    respons = client.get(f"/reports/{indonesia.id}/pdf", params={"language": "en"})
+
+    assert respons.status_code == 200
+    assert respons.headers["content-disposition"] == (
+        f'attachment; filename="laporan-{indonesia.id}-en.pdf"'
+    )
+    db_session.refresh(indonesia)
+    assert indonesia.language is ReportLanguage.ID
+
+
+def test_pdf_bahasa_yang_tidak_didukung_ditolak_422(client, db_session, laporan):
+    """Negatif (AC1): hanya en dan id."""
+    complete_login(client, db_session, sub=VIEWER_SUB)
+
+    respons = client.get(f"/reports/{laporan['milik_viewer'].id}/pdf", params={"language": "fr"})
+
+    assert respons.status_code == 422
+
+
+def test_parameter_bahasa_tidak_membuka_laporan_yang_tidak_boleh_dibaca(
+    client, db_session, laporan
+):
+    """Negatif: Viewer tetap 404 untuk laporan tersimpan orang lain, dalam bahasa apa pun."""
+    complete_login(client, db_session, sub=VIEWER_SUB)
+
+    respons = client.get(
+        f"/reports/{laporan['milik_kontributor'].id}/pdf", params={"language": "id"}
+    )
+
+    assert respons.status_code == 404

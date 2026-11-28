@@ -24,6 +24,7 @@ from app.modules.reports.models import (
     MeasurementKind,
     ProductLabelMode,
     Report,
+    ReportLanguage,
     ReportMarkerCode,
     ReportResult,
     ReportSession,
@@ -543,3 +544,22 @@ def test_report_pdf_admin_mode_kode_tidak_membawa_pemetaan(repo, monkeypatch):
     # Assert
     assert renderer.render.call_args.args[0].product_mapping is None
     repo.product_names.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("diminta", "dicetak"),
+    [(None, "id"), (ReportLanguage.EN, "en"), (ReportLanguage.ID, "id")],
+)
+def test_report_pdf_memakai_bahasa_diminta_atau_bahasa_laporan(repo, monkeypatch, diminta, dicetak):
+    """PBI-26 SCRUM-355: urutan permintaan > bahasa laporan; detail web tetap tanpa language."""
+    laporan = _laporan()
+    repo.get_report.return_value = laporan
+    repo.contents.return_value = _isi(laporan)
+    renderer = create_autospec(history.ReportPdfRenderer, instance=True)
+    renderer.render.return_value = b"%PDF-palsu"
+    monkeypatch.setattr(history, "_PDF", renderer)
+
+    _, nama = history.report_pdf(DB, laporan.id, _pengguna(), language=diminta)
+
+    assert renderer.render.call_args.args[0].language == dicetak
+    assert nama == f"laporan-{laporan.id}-{dicetak}.pdf"

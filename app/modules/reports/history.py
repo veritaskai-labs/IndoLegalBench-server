@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.reports import repository
 from app.modules.reports.access import sees_product_mapping, visibility_for, visible_case_code
-from app.modules.reports.models import ProductLabelMode, Report, ReportResult
+from app.modules.reports.models import ProductLabelMode, Report, ReportLanguage, ReportResult
 from app.modules.reports.pdf import ReportPdfRenderer, report_pdf_filename
 from app.modules.reports.repository import ReportContents
 from app.modules.reports.schemas import (
@@ -84,7 +84,9 @@ def readable_report(db: Session, report_id: uuid.UUID, user: CurrentUser) -> Rep
     return report
 
 
-def report_pdf(db: Session, report_id: uuid.UUID, user: CurrentUser) -> tuple[bytes, str]:
+def report_pdf(
+    db: Session, report_id: uuid.UUID, user: CurrentUser, language: ReportLanguage | None = None
+) -> tuple[bytes, str]:
     """PDF dan nama berkasnya, dari ReportDetail yang sama dengan halaman web (D3 langkah 13-15).
 
     Aturan baca ikut get_report (readable_report), jadi laporan yang tidak boleh dibuka juga
