@@ -8,6 +8,7 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from app.shared.locale import Language
 from app.shared.security import Role
 
 
@@ -46,11 +47,19 @@ class UserUpdateRoleRequest(BaseModel):
     role: Role
 
 
+class UserLanguageUpdateRequest(BaseModel):
+    # Enum yang sama dengan kolom database, jadi hanya "id" dan "en" yang lolos.
+    language: Language
+
+
 class MeResponse(BaseModel):
     id: uuid.UUID
     name: str
     email: str
     role: Role
+    language: Language
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ErrorBody(BaseModel):
