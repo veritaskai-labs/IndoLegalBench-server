@@ -4,13 +4,16 @@ Pembaca sesi diganti pembaca palsu; peran dipalsukan lewat as_role. Yang diuji: 
 response, kode status, dan filter.
 """
 
+from dataclasses import replace
+
 import pytest
 
 from app.main import app
+from app.modules.cases.models import SplitTag
 from app.modules.reports.dependencies import get_session_record_reader
 from app.modules.runs.models import SessionType
 from app.shared.security import Role
-from tests.modules.reports.test_report_generation import PembacaPalsu, _nilai, _rekaman
+from tests.modules.reports.test_report_generation import PembacaPalsu, _nilai, _ref, _rekaman
 
 URL = "/reports/eligible-sessions"
 
@@ -58,6 +61,9 @@ class TestList:
             "product_name": "Produk A",
             "judge_model_version": "judge-1",
             "case_kinds": ["test"],
+            "test_case_count": 1,
+            "dev_case_count": 0,
+            "total_case_count": 1,
             "created_at": "2026-11-01T00:00:00Z",
             "session_type": "automatic",
             "purpose": "official",
@@ -78,6 +84,43 @@ class TestList:
         # Assert
         assert respons.status_code == 200
         assert len(respons.json()) == 3
+
+    @pytest.mark.parametrize("role", [Role.ADMIN, Role.DEVELOPER_AI])
+    def test_counts_every_snapshot_item_once(self, as_role, pasang_pembaca, role):
+        empty = _rekaman("Empty", [], rubrik=None)
+        mixed = _rekaman(
+            "Mixed", [_nilai(1, "0.5", "0.5")], repetisi=3,
+            snapshot_tambahan=(_ref(2, split=SplitTag.DEV), _ref(3)),
+        )
+        pasang_pembaca(empty, mixed)
+        response = as_role(role).get(URL)
+        assert response.status_code == 200
+        assert [
+            (row["dev_case_count"], row["test_case_count"], row["total_case_count"])
+            for row in response.json()
+        ] == [(0, 0, 0), (1, 2, 3)]
+        assert response.json()[1]["case_kinds"] == ["dev", "test"]
+
+    @pytest.mark.parametrize("role", [Role.CONTRIBUTOR, Role.VIEWER])
+    @pytest.mark.parametrize("with_test", [False, True], ids=["empty-to-dev", "test-to-mixed"])
+    def test_adding_dev_cases_keeps_the_entire_visible_row_identical(
+        self, as_role, pasang_pembaca, role, with_test
+    ):
+        record = _rekaman("Session", [_nilai(1, "0.5", "0.5")] if with_test else [])
+        pasang_pembaca(record)
+        client = as_role(role)
+        before = client.get(URL)
+        facts = record.facts
+        with_dev = (*facts.snapshot_cases, _ref(2, split=SplitTag.DEV))
+        pasang_pembaca(replace(record, facts=replace(facts, snapshot_cases=with_dev)))
+        after = client.get(URL)
+
+        assert before.status_code == after.status_code == 200
+        assert before.json() == after.json()
+        (row,) = after.json()
+        assert row["case_kinds"] == (["test"] if with_test else [])
+        assert row["test_case_count"] == int(with_test)
+        assert {"dev_case_count", "total_case_count"}.isdisjoint(row)
 
     def test_the_manual_filter_leaves_automatic_sessions_out(self, as_role, campuran):
         # Act
