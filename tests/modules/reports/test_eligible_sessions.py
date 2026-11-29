@@ -31,7 +31,9 @@ from tests.modules.reports.test_report_generation import (
 
 
 def _daftar(*rekaman, **ubah):
-    return EligibleSessionLister(PembacaPalsu(*rekaman)).list(**ubah)
+    return EligibleSessionLister(
+        PembacaPalsu(*rekaman), rubric_labels=lambda ids: {}, suite_names=lambda ids: {}
+    ).list(**ubah)
 
 
 def test_a_finished_and_graded_session_is_eligible_without_reasons():

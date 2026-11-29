@@ -20,10 +20,10 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Annotated, Any
+from typing import Annotated, Any, NotRequired
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from typing_extensions import NotRequired, TypedDict
+from typing_extensions import TypedDict
 
 from app.modules.auth.schemas import ErrorBody
 from app.modules.cases.models import SplitTag
@@ -356,6 +356,12 @@ class EligibleSessionRead(TypedDict):
     case_kinds: Annotated[
         list[SplitTag], Field(description="Jenis kasus snapshot yang terlihat oleh peran ini")
     ]
+    rubric_label: Annotated[
+        str | None, Field(description="Versi rubrik penilaian sesi; null bila belum dinilai")
+    ]
+    suite_labels: Annotated[
+        list[str], Field(description="Nama suite yang dipilih, diurutkan menurut nama")
+    ]
     test_case_count: Annotated[int, Field(ge=0, description="Jumlah kasus test di snapshot sesi")]
     dev_case_count: NotRequired[
         Annotated[
@@ -391,6 +397,8 @@ def eligible_session_read(item: EligibleSession, role: Role) -> EligibleSessionR
         purpose=item.purpose,
         status=item.status,
         judge_model_version=item.judge_model_version,
+        rubric_label=item.rubric_label,
+        suite_labels=list(item.suite_labels),
         case_kinds=[SplitTag.TEST] if test_count else [],
         test_case_count=test_count,
         eligible=item.eligible,

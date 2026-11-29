@@ -5,11 +5,12 @@ Buat (dan baru menerima 409). Aturan kelayakannya tetap satu: eligibility_proble
 SCRUM-301. Layak di sini hanya soal satu sesi; dua sesi layak masih bisa ditolak saat dibuat
 bila rubrik, penilai, atau suite-nya berbeda.
 
-Modul ini murni: tanpa database dan tanpa HTTP, hanya mengenal port SessionRecordReader.
+Pembaca sesi dan pencarian label massal disediakan oleh dependency modul reports.
 """
 
 import uuid
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -23,6 +24,8 @@ from app.modules.reports.models import MeasurementFilter
 from app.modules.reports.report_planning import KINDS_BY_FILTER
 from app.modules.reports.session_record import SessionRecordReader
 from app.modules.runs.models import SessionPurpose, SessionStatus, SessionType
+
+LabelLookup = Callable[[set[uuid.UUID]], dict[uuid.UUID, str]]
 
 
 @dataclass(frozen=True)
@@ -42,6 +45,8 @@ class EligibleSession:
     purpose: SessionPurpose
     status: SessionStatus
     judge_model_version: str | None
+    rubric_label: str | None
+    suite_labels: tuple[str, ...]
     case_counts: Counter[SplitTag]
     eligible: bool
     reasons: tuple[IneligibilityReason, ...]
@@ -91,8 +96,12 @@ class EligibleSessionQuery:
 
 
 class EligibleSessionLister:
-    def __init__(self, reader: SessionRecordReader) -> None:
+    def __init__(
+        self, reader: SessionRecordReader, *, rubric_labels: LabelLookup, suite_names: LabelLookup
+    ) -> None:
         self._reader = reader
+        self._rubric_labels = rubric_labels
+        self._suite_names = suite_names
 
     def list(
         self,
@@ -102,10 +111,23 @@ class EligibleSessionLister:
     ) -> list[EligibleSession]:
         """Sesi aktif yang cocok dengan query, menurut urutan pembaca, dengan semua alasannya."""
         kinds = KINDS_BY_FILTER[measurement_filter]
+        records = [
+            record
+            for record in self._reader.read(self._reader.list_ids())
+            if record.measurement_kind in kinds
+        ]
+        rubrics = self._rubric_labels(
+            {
+                record.facts.rubric_version_id
+                for record in records
+                if record.facts.rubric_version_id is not None
+            }
+        )
+        suites = self._suite_names(
+            {suite for record in records for suite in record.facts.suite_ids}
+        )
         items = []
-        for record in self._reader.read(self._reader.list_ids()):
-            if record.measurement_kind not in kinds:
-                continue
+        for record in records:
             facts = record.facts
             reasons = tuple(
                 IneligibilityReason(code, ineligibility_message(code))
@@ -121,6 +143,10 @@ class EligibleSessionLister:
                 purpose=SessionPurpose(facts.purpose),
                 status=SessionStatus(facts.status),
                 judge_model_version=facts.judge_model_version,
+                rubric_label=rubrics.get(facts.rubric_version_id)
+                if facts.rubric_version_id
+                else None,
+                suite_labels=tuple(sorted(suites[s] for s in facts.suite_ids if s in suites)),
                 case_counts=Counter(SplitTag(ref.split_tag) for ref in facts.snapshot_cases),
                 eligible=not reasons,
                 reasons=reasons,

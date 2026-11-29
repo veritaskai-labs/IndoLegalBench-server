@@ -8,10 +8,12 @@ get_session_record_reader dengan pembaca palsu lewat dependency_overrides.
 """
 
 from datetime import UTC, datetime
+from functools import partial
 
 from fastapi import Depends
 from sqlalchemy.orm import Session
 
+from app.modules.grading.service import rubric_labels
 from app.modules.reports.eligible_sessions import EligibleSessionLister
 from app.modules.reports.report_generation import ReportGenerator
 from app.modules.reports.report_validation import ReportValidator
@@ -26,6 +28,7 @@ from app.modules.reports.session_record import SessionRecordReader
 from app.modules.reports.trend_catalog import SqlProductCatalog
 from app.modules.reports.trend_pdf import TrendPdfRenderer
 from app.modules.reports.trend_service import ProductCatalog, TrendService
+from app.modules.suites.service import suite_names
 from app.shared.database import get_db
 
 
@@ -48,8 +51,11 @@ def get_report_validator(
 
 def get_eligible_session_lister(
     reader: SessionRecordReader = Depends(get_session_record_reader),
+    db: Session = Depends(get_db),
 ) -> EligibleSessionLister:
-    return EligibleSessionLister(reader)
+    return EligibleSessionLister(
+        reader, rubric_labels=partial(rubric_labels, db), suite_names=partial(suite_names, db)
+    )
 
 
 def get_product_catalog(db: Session = Depends(get_db)) -> ProductCatalog:

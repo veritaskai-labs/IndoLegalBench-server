@@ -250,8 +250,7 @@ def test_picker_resolves_historical_labels_in_two_bulk_queries(db_session, as_ro
 
     assert response.status_code == 200
     assert {
-        row["product_name"]: (row["rubric_label"], row["suite_labels"])
-        for row in response.json()
+        row["product_name"]: (row["rubric_label"], row["suite_labels"]) for row in response.json()
     } == {
         "First": ("Rubrik v1", ["Alpha", "Zeta"]),
         "Second": ("Rubrik v1", ["Zeta"]),
