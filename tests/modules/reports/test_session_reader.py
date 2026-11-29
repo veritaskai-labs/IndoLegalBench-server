@@ -9,6 +9,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import event
 
 from app.modules.auth.models import User
 from app.modules.cases.models import SplitTag
@@ -39,6 +40,7 @@ from app.modules.runs.models import (
     SessionType,
     SplitFilter,
 )
+from app.modules.suites.models import Suite
 from app.shared.security import Role
 
 SEKARANG = datetime(2026, 11, 10, 12, tzinfo=UTC)
@@ -217,6 +219,46 @@ def _nilai(
 
 def _baca(db, *ids):
     return SqlSessionRecordReader(db).read(list(ids))
+
+
+def test_picker_resolves_historical_labels_in_two_bulk_queries(db_session, as_role, admin, rubrik):
+    client = as_role(Role.VIEWER)
+    first = _sesi(db_session, admin, nama="First")
+    second = _sesi(db_session, admin, nama="Second")
+    _sesi(db_session, admin, nama="Ungraded")
+    archived = Suite(name="Zeta", created_by=admin.id, deleted_at=SEKARANG)
+    active = Suite(name="Alpha", created_by=admin.id)
+    db_session.add_all([archived, active])
+    db_session.flush()
+    for session, suites in ((first, [archived, active]), (second, [archived])):
+        _nilai(db_session, session, rubrik, admin, [])
+        db_session.add_all(
+            MeasurementSessionSuite(session_id=session.id, suite_id=suite.id) for suite in suites
+        )
+    db_session.flush()
+    selects = []
+
+    def capture(_conn, _cursor, statement, _params, _context, _many):
+        selects.append(" ".join(statement.lower().split()))
+
+    engine = db_session.get_bind()
+    event.listen(engine, "before_cursor_execute", capture)
+    try:
+        response = client.get("/reports/eligible-sessions")
+    finally:
+        event.remove(engine, "before_cursor_execute", capture)
+
+    assert response.status_code == 200
+    assert {
+        row["product_name"]: (row["rubric_label"], row["suite_labels"])
+        for row in response.json()
+    } == {
+        "First": ("Rubrik v1", ["Alpha", "Zeta"]),
+        "Second": ("Rubrik v1", ["Zeta"]),
+        "Ungraded": (None, []),
+    }
+    for table in ("rubric_versions", "suites"):
+        assert sum(f"from {table} " in sql for sql in selects) == 1
 
 
 class TestSessionFacts:

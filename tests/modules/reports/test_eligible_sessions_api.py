@@ -60,6 +60,8 @@ class TestList:
             "product_id": str(layak.facts.product_id),
             "product_name": "Produk A",
             "judge_model_version": "judge-1",
+            "rubric_label": None,
+            "suite_labels": [],
             "case_kinds": ["test"],
             "test_case_count": 1,
             "dev_case_count": 0,
