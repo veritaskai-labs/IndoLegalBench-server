@@ -11095,7 +11095,45 @@
             },
             "type": "array",
             "title": "Case Kinds",
-            "description": "Jenis kasus di sesi ini: dev, test, atau keduanya; kosong bila tanpa kasus"
+            "description": "Jenis kasus snapshot yang terlihat oleh peran ini"
+          },
+          "rubric_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rubric Label",
+            "description": "Versi rubrik penilaian sesi; null bila belum dinilai"
+          },
+          "suite_labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Suite Labels",
+            "description": "Nama suite yang dipilih, diurutkan menurut nama"
+          },
+          "test_case_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Test Case Count",
+            "description": "Jumlah kasus test di snapshot sesi"
+          },
+          "dev_case_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Dev Case Count",
+            "description": "Jumlah kasus dev di snapshot; hanya Admin dan Developer AI"
+          },
+          "total_case_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Case Count",
+            "description": "Jumlah kasus dev dan test di snapshot; hanya Admin dan Developer AI"
           },
           "eligible": {
             "type": "boolean",
@@ -11122,6 +11160,9 @@
           "status",
           "judge_model_version",
           "case_kinds",
+          "rubric_label",
+          "suite_labels",
+          "test_case_count",
           "eligible",
           "reasons"
         ],
