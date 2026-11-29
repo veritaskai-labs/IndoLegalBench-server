@@ -20,12 +20,14 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Any
+from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from typing_extensions import NotRequired, TypedDict
 
 from app.modules.auth.schemas import ErrorBody
 from app.modules.cases.models import SplitTag
+from app.modules.reports.access import DEV_SCORE_ROLES
 from app.modules.reports.eligible_sessions import EligibleSession
 from app.modules.reports.models import (
     MeasurementFilter,
@@ -50,6 +52,7 @@ from app.modules.runs.models import (
     SessionStatus,
     SessionType,
 )
+from app.shared.security import Role
 from app.shared.text import strip_blank
 
 _TITLE_MAX = 200
@@ -324,7 +327,7 @@ class EligibleSessionReasonRead(BaseModel):
     message: str = Field(description=_MESSAGE_DESCRIPTION)
 
 
-class EligibleSessionRead(BaseModel):
+class EligibleSessionRead(TypedDict):
     """Satu sesi dan apakah ia layak jadi dasar laporan.
 
     eligible hanya soal sesi itu sendiri. Dua sesi layak masih bisa mendapat 409
@@ -332,44 +335,72 @@ class EligibleSessionRead(BaseModel):
     """
 
     session_id: uuid.UUID
-    label: str = Field(description="Nama sesi, untuk membedakan dua sesi dari produk yang sama")
-    product_id: uuid.UUID = Field(
-        description="Id produk; dua sesi dengan product_id sama tidak boleh dalam satu laporan"
-    )
+    label: Annotated[
+        str, Field(description="Nama sesi, untuk membedakan dua sesi dari produk yang sama")
+    ]
+    product_id: Annotated[
+        uuid.UUID,
+        Field(
+            description="Id produk; dua sesi dengan product_id sama tidak boleh dalam satu laporan"
+        ),
+    ]
     product_name: str
-    created_at: datetime | None = Field(description="Waktu sesi dibuat")
+    created_at: Annotated[datetime | None, Field(description="Waktu sesi dibuat")]
     session_type: SessionType
     purpose: SessionPurpose
     status: SessionStatus
-    judge_model_version: str | None = Field(
-        description="Versi model penilai yang menilai sesi; kosong bila belum dinilai"
-    )
-    case_kinds: list[SplitTag] = Field(
-        description="Jenis kasus di sesi ini: dev, test, atau keduanya; kosong bila tanpa kasus"
-    )
+    judge_model_version: Annotated[
+        str | None,
+        Field(description="Versi model penilai yang menilai sesi; kosong bila belum dinilai"),
+    ]
+    case_kinds: Annotated[
+        list[SplitTag], Field(description="Jenis kasus snapshot yang terlihat oleh peran ini")
+    ]
+    test_case_count: Annotated[int, Field(ge=0, description="Jumlah kasus test di snapshot sesi")]
+    dev_case_count: NotRequired[
+        Annotated[
+            int,
+            Field(ge=0, description="Jumlah kasus dev di snapshot; hanya Admin dan Developer AI"),
+        ]
+    ]
+    total_case_count: NotRequired[
+        Annotated[
+            int,
+            Field(
+                ge=0,
+                description="Jumlah kasus dev dan test di snapshot; hanya Admin dan Developer AI",
+            ),
+        ]
+    ]
     eligible: bool
-    reasons: list[EligibleSessionReasonRead] = Field(
-        description="Semua alasan sesi belum layak; kosong bila eligible"
-    )
+    reasons: Annotated[
+        list[EligibleSessionReasonRead],
+        Field(description="Semua alasan sesi belum layak; kosong bila eligible"),
+    ]
 
-    @classmethod
-    def from_item(cls, item: EligibleSession) -> "EligibleSessionRead":
-        return cls(
-            session_id=item.session_id,
-            label=item.label,
-            product_id=item.product_id,
-            product_name=item.product_name,
-            created_at=item.created_at,
-            session_type=item.session_type,
-            purpose=item.purpose,
-            status=item.status,
-            judge_model_version=item.judge_model_version,
-            case_kinds=list(item.case_kinds),
-            eligible=item.eligible,
-            reasons=[
-                EligibleSessionReasonRead(code=r.code, message=r.message) for r in item.reasons
-            ],
-        )
+
+def eligible_session_read(item: EligibleSession, role: Role) -> EligibleSessionRead:
+    test_count = item.case_counts[SplitTag.TEST]
+    row = EligibleSessionRead(
+        session_id=item.session_id,
+        label=item.label,
+        product_id=item.product_id,
+        product_name=item.product_name,
+        created_at=item.created_at,
+        session_type=item.session_type,
+        purpose=item.purpose,
+        status=item.status,
+        judge_model_version=item.judge_model_version,
+        case_kinds=[SplitTag.TEST] if test_count else [],
+        test_case_count=test_count,
+        eligible=item.eligible,
+        reasons=[EligibleSessionReasonRead(code=r.code, message=r.message) for r in item.reasons],
+    )
+    if role in DEV_SCORE_ROLES:
+        row["case_kinds"] = list(item.case_kinds)
+        row["dev_case_count"] = item.case_counts[SplitTag.DEV]
+        row["total_case_count"] = item.case_counts.total()
+    return row
 
 
 # --- Riwayat laporan dan PDF (SCRUM-320) --------------------------------------

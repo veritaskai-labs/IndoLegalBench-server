@@ -9,14 +9,13 @@ Modul ini murni: tanpa database dan tanpa HTTP, hanya mengenal port SessionRecor
 """
 
 import uuid
-from collections.abc import Iterable
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
 from app.modules.cases.models import SplitTag
 from app.modules.reports.comparison_rules import (
-    CaseRef,
     eligibility_problems,
     ineligibility_message,
 )
@@ -43,9 +42,13 @@ class EligibleSession:
     purpose: SessionPurpose
     status: SessionStatus
     judge_model_version: str | None
-    case_kinds: tuple[SplitTag, ...]
+    case_counts: Counter[SplitTag]
     eligible: bool
     reasons: tuple[IneligibilityReason, ...]
+
+    @property
+    def case_kinds(self) -> tuple[SplitTag, ...]:
+        return tuple(tag for tag in SplitTag if self.case_counts[tag])
 
 
 class SessionValidity(StrEnum):
@@ -118,16 +121,10 @@ class EligibleSessionLister:
                 purpose=SessionPurpose(facts.purpose),
                 status=SessionStatus(facts.status),
                 judge_model_version=facts.judge_model_version,
-                case_kinds=_case_kinds(facts.snapshot_cases),
+                case_counts=Counter(SplitTag(ref.split_tag) for ref in facts.snapshot_cases),
                 eligible=not reasons,
                 reasons=reasons,
             )
             if query.matches(item):
                 items.append(item)
         return items
-
-
-def _case_kinds(snapshot_cases: Iterable[CaseRef]) -> tuple[SplitTag, ...]:
-    """Jenis kasus (dev, test) yang ada di snapshot sesi, tanpa duplikat, urut menurut SplitTag."""
-    present = {SplitTag(ref.split_tag) for ref in snapshot_cases}
-    return tuple(tag for tag in SplitTag if tag in present)

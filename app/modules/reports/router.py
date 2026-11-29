@@ -83,6 +83,7 @@ from app.modules.reports.schemas import (
     ReportValidateRequest,
     ReportValidationRead,
     TrendRead,
+    eligible_session_read,
 )
 from app.modules.reports.score_files import SessionScoreFileService
 from app.modules.reports.trend import TrendMetric, TrendRange
@@ -199,7 +200,7 @@ def list_eligible_sessions(
     product: uuid.UUID | None = Query(
         default=None, description="Hanya sesi milik produk dengan id ini."
     ),
-    _user: CurrentUser = Depends(_create_roles),
+    user: CurrentUser = Depends(_create_roles),
     lister: EligibleSessionLister = Depends(get_eligible_session_lister),
 ) -> list[EligibleSessionRead]:
     """Semua sesi aktif dengan eligible dan alasannya, supaya halaman tidak menunggu 409.
@@ -210,7 +211,7 @@ def list_eligible_sessions(
     """
     query = EligibleSessionQuery(q=q, validity=validity, product_id=product)
     items = lister.list(measurement_filter=measurement_filter, query=query)
-    return [EligibleSessionRead.from_item(item) for item in items]
+    return [eligible_session_read(item, user.role) for item in items]
 
 
 @router.get(

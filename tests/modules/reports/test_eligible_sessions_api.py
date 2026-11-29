@@ -89,7 +89,9 @@ class TestList:
     def test_counts_every_snapshot_item_once(self, as_role, pasang_pembaca, role):
         empty = _rekaman("Empty", [], rubrik=None)
         mixed = _rekaman(
-            "Mixed", [_nilai(1, "0.5", "0.5")], repetisi=3,
+            "Mixed",
+            [_nilai(1, "0.5", "0.5")],
+            repetisi=3,
             snapshot_tambahan=(_ref(2, split=SplitTag.DEV), _ref(3)),
         )
         pasang_pembaca(empty, mixed)
