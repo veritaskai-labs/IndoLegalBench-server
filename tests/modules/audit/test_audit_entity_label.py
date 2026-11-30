@@ -17,6 +17,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from app.modules.audit import service
+from app.modules.audit.models import AuditEntityType
 from app.modules.audit.schemas import AuditLogFilter
 from app.shared.security import Role
 
@@ -29,6 +30,8 @@ VERSI = uuid.UUID("00000000-0000-0000-0000-0000000000d1")
 SUITE = uuid.UUID("00000000-0000-0000-0000-0000000000e1")
 PRODUK = uuid.UUID("00000000-0000-0000-0000-0000000000f1")
 PENUGASAN = uuid.UUID("00000000-0000-0000-0000-0000000000f2")
+CALL_LOG = uuid.UUID("00000000-0000-0000-0000-0000000000a3")
+CALL_LOG_LAIN = uuid.UUID("00000000-0000-0000-0000-0000000000a4")
 
 
 def _row(**kolom) -> SimpleNamespace:
@@ -100,9 +103,25 @@ def providers():
 
 
 @pytest.fixture
-def modul(repo, auth, review, cases, suites, providers):
+def runs():
+    with patch.object(service, "runs_service") as palsu:
+        palsu.session_labels.return_value = {}
+        palsu.call_log_product_ids.side_effect = lambda _db, ids: {
+            call_id: PRODUK for call_id in ids if call_id in (CALL_LOG, CALL_LOG_LAIN)
+        }
+        yield palsu
+
+
+@pytest.fixture
+def modul(repo, auth, review, cases, suites, providers, runs):
     return SimpleNamespace(
-        repo=repo, auth=auth, review=review, cases=cases, suites=suites, providers=providers
+        repo=repo,
+        auth=auth,
+        review=review,
+        cases=cases,
+        suites=suites,
+        providers=providers,
+        runs=runs,
     )
 
 
@@ -110,6 +129,11 @@ def _cari(filter_=None, *, role=Role.ADMIN, viewer=ADMIN):
     return service.search_logs(
         MagicMock(), filter_ or AuditLogFilter(), viewer_id=viewer, viewer_role=role
     )
+
+
+def _cari_satu(modul, row):
+    modul.repo.search.return_value = [row]
+    return _cari()
 
 
 def _label(modul, row) -> str | None:
@@ -155,6 +179,32 @@ def test_catatan_produk_ai_diberi_nama_produk(modul):
 
     # Assert
     assert label == "AiYU"
+    assert modul.providers.product_names.call_args.args[1] == {PRODUK}
+
+
+def test_catatan_call_log_diberi_nama_produk_ai(modul):
+    # Act
+    label = _label(modul, _row(entity_type="call_log", entity_id=CALL_LOG, case_id=None))
+
+    # Assert
+    assert label == "AiYU"
+    assert modul.runs.call_log_product_ids.call_args.args[1] == {CALL_LOG}
+    assert modul.providers.product_names.call_args.args[1] == {PRODUK}
+
+
+def test_banyak_call_log_satu_produk_dicari_dalam_satu_query(modul):
+    # Arrange
+    modul.repo.search.return_value = [
+        _row(id=1, entity_type="call_log", entity_id=CALL_LOG, case_id=None),
+        _row(id=2, entity_type="call_log", entity_id=CALL_LOG_LAIN, case_id=None),
+    ]
+
+    # Act
+    items = _cari().items
+
+    # Assert
+    assert [item.entity_label for item in items] == ["AiYU", "AiYU"]
+    modul.runs.call_log_product_ids.assert_called_once()
     assert modul.providers.product_names.call_args.args[1] == {PRODUK}
 
 
@@ -238,6 +288,42 @@ def test_suite_dan_produk_yang_tidak_ada_tanpa_label(modul):
     # Act + Assert
     assert _label(modul, _row(entity_type="suite", entity_id=SUITE, case_id=None)) is None
     assert _label(modul, _row(entity_type="ai_product", entity_id=PRODUK, case_id=None)) is None
+
+
+def test_call_log_tanpa_baris_atau_tanpa_produk_tanpa_label(modul):
+    # Arrange: call log sudah tidak ada, dan call log lain produknya sudah tidak ada.
+    row = _row(entity_type="call_log", entity_id=CALL_LOG, case_id=None)
+    modul.runs.call_log_product_ids.side_effect = None
+    modul.runs.call_log_product_ids.return_value = {}
+
+    # Act + Assert
+    assert _label(modul, row) is None
+
+    modul.runs.call_log_product_ids.side_effect = None
+    modul.runs.call_log_product_ids.return_value = {CALL_LOG: PRODUK}
+    modul.providers.product_names.return_value = {}
+    assert _label(modul, row) is None
+
+
+def test_tanpa_call_log_produk_tidak_dicari_untuk_label_call_log(modul):
+    # Act
+    _label(modul, _row(entity_type="ai_product", entity_id=PRODUK, case_id=None))
+
+    # Assert
+    modul.providers.product_names.assert_called_once()
+
+
+@pytest.mark.parametrize("jenis", list(AuditEntityType))
+def test_setiap_jenis_katalog_bisa_ditampilkan_tanpa_error(modul, jenis):
+    # Arrange: tiap jenis di enum harus punya label, bukan membuat endpoint 500.
+    row = _row(entity_type=jenis.value, entity_id=CALL_LOG, case_id=None)
+
+    # Act
+    halaman = _cari_satu(modul, row)
+
+    # Assert
+    assert len(halaman.items) == 1
+    assert halaman.items[0].entity_type == jenis
 
 
 def test_halaman_kosong_tetap_tanpa_error(modul):
