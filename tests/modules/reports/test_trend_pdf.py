@@ -58,6 +58,7 @@ def _titik(bulan: int, nilai: str | None = "0.83", tahun: int = 2026, **ubah) ->
         "breaks": [],
         "markers": [],
         "case_count": 2,
+        "connected": True,
     }
     isi.update(ubah)
     return TrendPointRead(**isi)

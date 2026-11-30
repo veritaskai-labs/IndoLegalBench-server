@@ -67,6 +67,7 @@ class TestTrendResponse:
         assert [p["breaks"] for p in isi["points"]] == [[], [RUBRIC_VERSION]]
         assert isi["points"][0]["label"] == "Sesi Produk A"
         assert [p["case_count"] for p in isi["points"]] == [1, 1]
+        assert [p["connected"] for p in isi["points"]] == [False, True]
         assert isi["warnings"] == []
 
     def test_a_point_does_not_expose_the_session_id(self, as_role, pasang):
@@ -84,6 +85,7 @@ class TestTrendResponse:
             "breaks",
             "markers",
             "case_count",
+            "connected",
         }
 
     def test_the_query_options_are_applied(self, as_role, pasang):
@@ -125,6 +127,48 @@ class TestTrendResponse:
         isi = respons.json()
         assert isi["warnings"] == ["NO_SHARED_CASES"]
         assert [p["value"] for p in isi["points"]] == [None, None]
+
+
+class TestLineConnection:
+    def test_a_dev_rubric_break_is_not_connected_and_warns_with_its_reason(self, as_role, pasang):
+        # Arrange
+        dev = [_nilai(1, "0.80", "0.60", SplitTag.DEV)]
+        pasang(_sesi(9, kasus=dev), _sesi(10, kasus=dev, rubrik=RUBRIK_BARU))
+
+        # Act
+        respons = as_role(Role.ADMIN).get(
+            URL, params={"product_id": str(PRODUK), "score_scope": "dev"}
+        )
+
+        # Assert
+        isi = respons.json()
+        assert [p["connected"] for p in isi["points"]] == [False, False]
+        assert [p["breaks"] for p in isi["points"]] == [[], [RUBRIC_VERSION]]
+        assert isi["warnings"] == ["RUBRIC_VERSION_BREAK"]
+
+    def test_a_test_rubric_break_stays_connected_without_warning(self, as_role, pasang):
+        # Arrange
+        pasang(_sesi(9), _sesi(10, rubrik=RUBRIK_BARU))
+
+        # Act
+        respons = as_role(Role.VIEWER).get(URL, params={"product_id": str(PRODUK)})
+
+        # Assert
+        isi = respons.json()
+        assert [p["connected"] for p in isi["points"]] == [False, True]
+        assert isi["warnings"] == []
+
+    def test_no_shared_cases_are_not_connected(self, as_role, pasang):
+        # Arrange
+        a = _sesi(9, kasus=[_nilai(1, "0.8", "0.6")], snapshot_tambahan=(_ref(2),))
+        b = _sesi(10, kasus=[_nilai(2, "0.8", "0.6")], snapshot_tambahan=(_ref(1),))
+        pasang(a, b)
+
+        # Act
+        respons = as_role(Role.VIEWER).get(URL, params={"product_id": str(PRODUK)})
+
+        # Assert
+        assert [p["connected"] for p in respons.json()["points"]] == [False, False]
 
 
 class TestAccess:
