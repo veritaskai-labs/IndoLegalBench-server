@@ -27,6 +27,7 @@ from app.modules.reports.models import ScoreScope, ScoreSplit
 from app.modules.reports.report_scoring import SplitScore, cases_for_split, score_cases
 from app.modules.reports.service import allowed_case_tags
 from app.modules.reports.session_record import SessionRecord
+from app.modules.reports.trend_connection import LineConnection, line_connections
 from app.modules.reports.wib import WIB
 from app.modules.runs.models import SessionType
 from app.modules.runs.score_aggregation import round_score
@@ -59,6 +60,8 @@ class TrendPoint:
     markers: tuple[str, ...]
     # Jumlah kasus yang sama pada segmen garis titik ini (D4: "jumlah kasus tiap segmen").
     case_count: int
+    # Garis dari titik sebelumnya ke titik ini digambar; putus-putus atau tidak ditentukan breaks.
+    connected: bool
 
 
 @dataclass(frozen=True)
@@ -115,6 +118,7 @@ def build_trend(
     facts = [_scoped_facts(record, scope) for record in ordered]
     breaks = [() if i == 0 else _breaks_between(facts[i - 1], fact) for i, fact in enumerate(facts)]
     shared, nothing_shared = _shared_case_keys(facts, breaks)
+    connections = line_connections(facts, breaks, scope)
     repetitions_differ = len({fact.repetitions for fact in facts}) > 1
     points = tuple(
         _point(
@@ -125,12 +129,21 @@ def build_trend(
             breaks=cuts,
             markers=_markers(fact, repetitions_differ),
             case_keys=keys,
+            connection=connection,
         )
-        for month, record, fact, cuts, keys in zip(
-            sorted(latest), ordered, facts, breaks, shared, strict=True
+        for month, record, fact, cuts, keys, connection in zip(
+            sorted(latest), ordered, facts, breaks, shared, connections, strict=True
         )
     )
-    return Trend(points=points, warnings=(NO_SHARED_CASES,) if nothing_shared else ())
+    return Trend(points=points, warnings=_warnings(connections, nothing_shared))
+
+
+def _warnings(connections: Sequence[LineConnection], nothing_shared: bool) -> tuple[str, ...]:
+    """Peringatan tiap bulan menurut urutan bulan, tiap kode sekali saja."""
+    found = [code for connection in connections for code in connection.warnings]
+    if nothing_shared:
+        found.append(NO_SHARED_CASES)
+    return tuple(dict.fromkeys(found))
 
 
 def _first_month(window: TrendRange, today: date) -> date | None:
@@ -236,6 +249,7 @@ def _point(
     breaks: tuple[str, ...],
     markers: tuple[str, ...],
     case_keys: frozenset[tuple[uuid.UUID, uuid.UUID]],
+    connection: LineConnection,
 ) -> TrendPoint:
     cases = tuple(
         case
@@ -251,4 +265,6 @@ def _point(
         breaks=breaks,
         markers=markers,
         case_count=len(case_keys),
+        # Titik tanpa nilai tidak punya garis, apa pun keputusan pasangannya.
+        connected=connection.connected and value is not None,
     )
