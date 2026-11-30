@@ -50,6 +50,11 @@ from app.modules.reports.pdf_common import (
 )
 from app.modules.reports.schemas import TrendPointRead, TrendRead
 from app.modules.reports.trend import TrendMetric, TrendRange
+from app.modules.reports.trend_connection import (
+    JUDGE_MODEL_BREAK,
+    RUBRIC_VERSION_BREAK,
+    SUITE_VERSION_BREAK,
+)
 
 _GARIS_COLOR = colors.HexColor("#3B44C4")
 _PANDUAN_COLOR = colors.HexColor("#9AA0A6")
@@ -109,6 +114,12 @@ _TREND_LABELS: dict[ReportLanguage, _TrendLabels] = {
             MANUAL_ANSWER_RANGE_OVER_LIMIT: "Rentang jawaban manual lebih dari 7 hari",
             NO_SHARED_CASES: "Tidak ada kasus yang sama di antara sesi pada satu garis, "
             "jadi garis itu tidak digambar.",
+            RUBRIC_VERSION_BREAK: "Versi rubrik berbeda, jadi garis ke bulan yang berubah "
+            "tidak digambar.",
+            JUDGE_MODEL_BREAK: "Model penilai berbeda, jadi garis ke bulan yang berubah "
+            "tidak digambar.",
+            SUITE_VERSION_BREAK: "Suite atau versi kasus berbeda, jadi garis ke bulan yang "
+            "berubah tidak digambar.",
         },
         dev_banner="Tren berisi skor dev, hanya untuk internal dan tidak diterbitkan.",
         no_target="Tanpa garis target.",
@@ -146,6 +157,12 @@ _TREND_LABELS: dict[ReportLanguage, _TrendLabels] = {
             MANUAL_ANSWER_RANGE_OVER_LIMIT: "Manual answers span more than 7 days",
             NO_SHARED_CASES: "No case is shared by the sessions of a line, "
             "so that line is not drawn.",
+            RUBRIC_VERSION_BREAK: "Rubric version differs, so the line to the changed month "
+            "is not drawn.",
+            JUDGE_MODEL_BREAK: "Judge model differs, so the line to the changed month "
+            "is not drawn.",
+            SUITE_VERSION_BREAK: "Suite or case version differs, so the line to the changed "
+            "month is not drawn.",
         },
         dev_banner="This trend contains dev scores. Internal only, it is never published.",
         no_target="No target line.",
