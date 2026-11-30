@@ -168,6 +168,11 @@ def session_labels(db: Session, session_ids: set[uuid.UUID]) -> dict[uuid.UUID, 
     return dict(rows.tuples().all())
 
 
+def call_log_product_ids(db: Session, call_log_ids: set[uuid.UUID]) -> dict[uuid.UUID, uuid.UUID]:
+    rows = db.execute(select(CallLog.id, CallLog.product_id).where(CallLog.id.in_(call_log_ids)))
+    return dict(rows.tuples().all())
+
+
 def get_session_for_update(db: Session, session_id: uuid.UUID) -> MeasurementSession | None:
     """Kunci baris sesi sampai commit, supaya dua arsip bersamaan tidak saling menimpa."""
     return db.scalars(

@@ -391,6 +391,13 @@ def session_labels(db: Session, session_ids: set[uuid.UUID]) -> dict[uuid.UUID, 
     return repository.session_labels(db, session_ids)
 
 
+def call_log_product_ids(db: Session, call_log_ids: set[uuid.UUID]) -> dict[uuid.UUID, uuid.UUID]:
+    """Produk AI tiap call log, untuk label Objek audit log (F-06). Id tanpa baris tidak ikut."""
+    if not call_log_ids:
+        return {}
+    return repository.call_log_product_ids(db, call_log_ids)
+
+
 def latest_session(db: Session) -> SessionListItem | None:
     """Sesi terbaru yang belum diarsipkan, untuk latest_run di dashboard (PBI-19 AC1)."""
     return SessionListService(sessions=SessionListRepository(db), names=NameAdapter(db)).latest()
