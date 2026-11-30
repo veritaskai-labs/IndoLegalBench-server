@@ -250,6 +250,17 @@ def _ids(kunci: list[_KunciLabel], jenis: AuditEntityType) -> set[uuid.UUID]:
     return {k[1] for k in kunci if k is not None and k[0] == jenis}
 
 
+def _label_call_log(db: Session, call_log_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """Call log diberi nama produk AI yang dipanggil. Tanpa baris atau produk, tanpa label."""
+    produk = runs_service.call_log_product_ids(db, call_log_ids)
+    if not produk:
+        return {}
+    names = providers_service.product_names(db, set(produk.values()))
+    return {
+        call_id: names[product_id] for call_id, product_id in produk.items() if product_id in names
+    }
+
+
 def _label_objek(
     db: Session, kunci: list[_KunciLabel], user_names: dict[uuid.UUID, str]
 ) -> dict[AuditEntityType, dict[uuid.UUID, str]]:
@@ -261,6 +272,7 @@ def _label_objek(
             db, _ids(kunci, AuditEntityType.AI_PRODUCT)
         ),
         AuditEntityType.USER: user_names,
+        AuditEntityType.CALL_LOG: _label_call_log(db, _ids(kunci, AuditEntityType.CALL_LOG)),
         AuditEntityType.MEASUREMENT_SESSION: runs_service.session_labels(
             db, _ids(kunci, AuditEntityType.MEASUREMENT_SESSION)
         ),
