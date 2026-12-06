@@ -39,8 +39,6 @@ class Settings(BaseSettings):
     zitadel_audience: str = ""
     zitadel_client_secret: str = ""
     zitadel_redirect_uri: str = ""
-    # TODO(SCRUM-89): drop; maps personal Zitadel User ID onto the author seed
-    dev_zitadel_sub: str = ""
     fake_oidc_issuer: str = "http://fake-oidc"
     fake_oidc_signing_secret: str = "fake-oidc-hs256-secret-not-for-prod"  # TODO: never use in prod
 

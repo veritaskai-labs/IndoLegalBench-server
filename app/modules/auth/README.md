@@ -15,6 +15,8 @@ Server nyala (`AUTH_OIDC_MODE=zitadel`, port 8000):
 
 Jangan `127.0.0.1` (cookie tidak ikut). Jangan refresh URL `/auth/callback?code=...` yang lama.
 
+Fake IdP (`AUTH_OIDC_MODE=fake`, local and CI only): `/auth/login` takes no identity parameters (SCRUM-402). It logs in as the default seed. To log in as another seed user, open `/auth/login` with redirects off, copy the `/_fake/oidc/authorize?...` URL it returns, and add `&sub=<seed zitadel_sub>` (or `&email=`). pytest does this in `tests/login.py`.
+
 Logout is **POST** with the session cookie, not a URL you open in the address bar (GET will 405 / do nothing useful). Browser sends `veritask_session` automatically on same-origin POST (`credentials: 'include'`). Example: `POST http://localhost:8000/auth/logout`.
 
 Idle timeout (default 30 menit, `IDLE_TIMEOUT_MINUTES`): request yang lolos `get_current_user` / `require_role` me-refresh `max-age` cookie. Tanpa header passive, request itu juga memperbarui `sessions.last_activity_at`. Idle terlampaui → baris sesi dihapus, cookie dibersihkan, `401 SESSION_EXPIRED`. Request berikutnya tanpa cookie → `401 UNAUTHENTICATED`. Akun yang dinonaktifkan tetap `401 UNAUTHENTICATED` dan sesinya dihapus; cookie dibersihkan hanya untuk `SESSION_EXPIRED`. Idle **tidak** memanggil Zitadel `end_session`.

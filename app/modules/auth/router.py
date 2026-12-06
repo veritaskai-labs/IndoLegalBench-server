@@ -122,13 +122,9 @@ def _done_url_with_error(done_url: str, code: str) -> str:
 
 
 @auth_router.get("/auth/login", status_code=302, summary="Mulai login OIDC")
-def login(
-    sub: str | None = None,
-    email: str | None = None,
-    oidc: OidcClient = Depends(get_oidc_client),
-) -> RedirectResponse:
-    # TODO: drop `sub` and `email`; fake-only backdoor to pick a seed identity
-    result = service.start_login(oidc=oidc, sub=sub, email=email)
+def login(oidc: OidcClient = Depends(get_oidc_client)) -> RedirectResponse:
+    # No identity parameters: the IdP decides who logs in (SCRUM-402).
+    result = service.start_login(oidc=oidc)
     return RedirectResponse(url=result.authorization_url, status_code=302)
 
 

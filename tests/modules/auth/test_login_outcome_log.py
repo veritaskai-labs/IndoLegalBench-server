@@ -110,8 +110,8 @@ def test_pertukaran_token_gagal_ditulis_sebagai_error_sistem(client, db_session,
     berlevel ERROR (yang biasanya dipakai sebagai pemicu alert)."""
     # Arrange: mulai login seperti biasa sampai IdP mengirim balik code dan state.
     seed_users(db_session)
-    login = client.get("/auth/login", params={"sub": AUTHOR_SUB}, follow_redirects=False)
-    authorize = client.get(login.headers["location"], follow_redirects=False)
+    login = client.get("/auth/login", follow_redirects=False)
+    authorize = client.get(f"{login.headers['location']}&sub={AUTHOR_SUB}", follow_redirects=False)
     kembali = parse_qs(urlparse(authorize.headers["location"]).query)
     app.dependency_overrides[get_oidc_client] = lambda: _ZitadelGagal(
         oidc_client_for(get_settings())

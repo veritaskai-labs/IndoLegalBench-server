@@ -41,7 +41,6 @@ class OidcClient(Protocol):
         state: str,
         nonce: str,
         code_challenge: str,
-        extra_params: dict[str, str] | None = None,
     ) -> str: ...
 
     def exchange_code(
