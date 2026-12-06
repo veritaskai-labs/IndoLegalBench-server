@@ -24,10 +24,9 @@ class Settings(BaseSettings):
     app_env: str = "local"  # local | staging | production
     debug: bool = True
 
-    # Database
-    database_url: str = (
-        "postgresql+psycopg://indolegalbench:indolegalbench@localhost:5432/indolegalbench"
-    )
+    # Database. The default carries no credentials: set DATABASE_URL in .env
+    # (see .env.example); docker compose, deploy/compose.yml and CI set their own.
+    database_url: str = "postgresql+psycopg://localhost:5432/indolegalbench"
 
     # CORS, diisi dengan origin frontend
     cors_origins: list[str] = ["http://localhost:3000"]

@@ -42,6 +42,8 @@ MIN_CITATION_YEAR = 1800
 # Tahun berjalan dihitung di zona waktu tim (keputusan PO 17 Okt).
 WIB = ZoneInfo("Asia/Jakarta")
 VALIDATION_ERROR = "VALIDATION_ERROR"
+# Pesan umum saat isian tidak bisa dipetakan ke field atau pesan yang lebih jelas.
+_PESAN_TIDAK_VALID = "Isian kasus tidak valid"
 
 _TAG_SAH = completeness_module.TAG_SAH
 _FIELD_TERLARANG = completeness_module.FIELD_TERLARANG_PER_BENTUK
@@ -120,7 +122,7 @@ def response_from_pydantic(errors: list[dict[str, Any]]) -> dict[str, str]:
     the Pydantic message instead of "wajib diisi".
     """
     if not errors:
-        return {"code": VALIDATION_ERROR, "message": "Isian kasus tidak valid"}
+        return {"code": VALIDATION_ERROR, "message": _PESAN_TIDAK_VALID}
     dipetakan = [_map_error(error) for error in errors]
     for kode in (SPLIT_TAG_REQUIRED, CASE_CODE_INVALID):
         for item in dipetakan:
@@ -287,7 +289,7 @@ def _map_error(error: dict[str, Any]) -> dict[str, str]:
             "field": "case_code",
         }
     if not field:
-        return {"code": VALIDATION_ERROR, "message": "Isian kasus tidak valid"}
+        return {"code": VALIDATION_ERROR, "message": _PESAN_TIDAK_VALID}
     if _missing_or_blank(error):
         return {
             "code": FIELD_REQUIRED,
@@ -320,4 +322,4 @@ def _pydantic_message(error: dict[str, Any]) -> str:
     pesan = error.get("msg")
     if isinstance(pesan, str) and pesan.strip():
         return pesan
-    return "Isian kasus tidak valid"
+    return _PESAN_TIDAK_VALID

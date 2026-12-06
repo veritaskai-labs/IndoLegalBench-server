@@ -37,11 +37,15 @@ POLA_ANGKA = rf"^(?:[1-9][0-9]*|{_ROMAWI})$"
 
 _POLA_KODE = re.compile(PLACEHOLDER_CASE_CODE_PATTERN)
 
+# Kunci bagian identitas, sama dengan kunci di sections.py.
+_JUDUL = "identity.title"
+_PERTANYAAN = "identity.question"
+
 
 # Urutan ini menentukan urutan `missing` dan pembagi `pct`.
 _BAGIAN = (
-    "identity.title",
-    "identity.question",
+    _JUDUL,
+    _PERTANYAAN,
     "case_code",
     "split_tag",
     "legal_refs",
@@ -52,8 +56,8 @@ _BAGIAN = (
 PESAN_TANPA_RUJUKAN = "Butuh minimal satu rujukan hukum."
 
 _PESAN = {
-    "identity.title": "Judul wajib diisi.",
-    "identity.question": "Pertanyaan wajib diisi.",
+    _JUDUL: "Judul wajib diisi.",
+    _PERTANYAAN: "Pertanyaan wajib diisi.",
     "case_code": "Kode kasus wajib diisi dan harus sesuai pola.",
     "split_tag": "Tag dev atau test wajib dipilih.",
     "legal_refs": PESAN_TANPA_RUJUKAN,
@@ -68,8 +72,8 @@ def evaluate(data: dict[str, Any]) -> dict[str, Any]:
     legal_ref_count = _count_refs(data.get("legal_refs"))
 
     terisi = {
-        "identity.title": bool(_text(identitas.get("title"))),
-        "identity.question": bool(_text(identitas.get("question"))),
+        _JUDUL: bool(_text(identitas.get("title"))),
+        _PERTANYAAN: bool(_text(identitas.get("question"))),
         "case_code": _POLA_KODE.fullmatch(_text(data.get("case_code"))) is not None,
         "split_tag": data.get("split_tag") in TAG_SAH,
         "legal_refs": legal_ref_count > 0,

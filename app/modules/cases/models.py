@@ -40,6 +40,7 @@ from app.shared.text import sql_not_blank
 # Target foreign key yang dipakai berulang di modul ini (Sonar S1192).
 _USERS_ID = "users.id"
 _CASES_ID = "cases.id"
+_CASE_VERSIONS_ID = "case_versions.id"
 
 
 class SplitTag(StrEnum):
@@ -114,7 +115,7 @@ class Case(Base):
     current_version_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey(
-            "case_versions.id",
+            _CASE_VERSIONS_ID,
             name="fk_cases_current_version_id",
             use_alter=True,
             deferrable=True,
@@ -125,7 +126,7 @@ class Case(Base):
     latest_approved_version_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey(
-            "case_versions.id",
+            _CASE_VERSIONS_ID,
             name="fk_cases_latest_approved_version_id",
             use_alter=True,
             deferrable=True,
@@ -239,7 +240,7 @@ class CaseVersion(Base):
     based_on_version_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey(
-            "case_versions.id",
+            _CASE_VERSIONS_ID,
             name="fk_case_versions_based_on_version_id",
             use_alter=True,
         ),
