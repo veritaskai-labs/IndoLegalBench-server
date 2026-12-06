@@ -59,7 +59,7 @@ class ZitadelOidcClient:
         return self._discovery
 
     def exchange_code(self, *, code: str, code_verifier: str, expected_nonce: str) -> TokenResult:
-        # TODO: untested against a live tenant (discovery / token / JWKS / nonce)
+        # Live against auth8.veritask.ai on dev since Oct 2026; pytest mocks the HTTP calls.
         try:
             with httpx.Client(timeout=15.0) as http:
                 discovery = self._discovery_doc(http)

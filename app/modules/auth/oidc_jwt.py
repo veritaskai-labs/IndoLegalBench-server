@@ -9,8 +9,8 @@ from jose import jwk, jwt
 
 from app.shared.exceptions import OidcExchangeFailedError
 
-# Library algorithms supported by Zitadel.
-# TODO: Determine which algos are actually used by Veritask's Zitadel / determine which algos are supported by python-jose
+# Asymmetric algorithms only (never none or HS*). Veritask's Zitadel signs RS256;
+# the others are the RSA/EC variants python-jose can verify, in case the key type changes.
 _ALLOWED_ALGS = {"RS256", "RS384", "RS512", "ES256", "ES384", "ES512"}
 
 

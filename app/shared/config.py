@@ -42,14 +42,16 @@ class Settings(BaseSettings):
     # TODO(SCRUM-89): drop; maps personal Zitadel User ID onto the author seed
     dev_zitadel_sub: str = ""
     fake_oidc_issuer: str = "http://fake-oidc"
-    fake_oidc_signing_secret: str = "fake-oidc-hs256-secret-not-for-prod"  # TODO: never use in prod
+    # Fake IdP only, which cannot boot on staging/production (ensure_fake_oidc_allowed).
+    fake_oidc_signing_secret: str = "fake-oidc-hs256-secret-not-for-prod"
 
     # Sesi: idle slides last_activity_at; absolute cap is set once at login.
     idle_timeout_minutes: int = 30
     # 12 hours is a proposal pending client confirmation.
     absolute_session_lifetime_minutes: int = 720
     session_cookie_name: str = "veritask_session"
-    cookie_secure: bool = False  # TODO: set true behind HTTPS (staging/prod)
+    # False for local HTTP; deploy/compose.yml sets true for staging/production (HTTPS).
+    cookie_secure: bool = False
     # Local smoke without a frontend. Empty = {frontend_origin}/auth/done (PBI default).
     auth_done_url_override: str = ""
 

@@ -150,7 +150,7 @@ def update_user_profile(
     email: str | None,
     now: datetime | None = None,
 ) -> User:
-    # TODO(SCRUM-89): directory of record is the users table, not IdP
+    # Copies name/email from the IdP at login. Roles and active status stay in `users`.
     if not name and not email:
         return user
     if name:

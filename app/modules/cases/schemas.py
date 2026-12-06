@@ -239,7 +239,7 @@ class AnswerCriteria(BaseModel):
 class CaseWrite(BaseModel):
     """Body for create and update. The server sets status; clients cannot send it."""
 
-    # TODO(Klarifikasi #7): pattern is temporary, not the final case_code rule.
+    # Klarifikasi #7: the client has not fixed a final case_code rule yet.
     # PHK-001 and phk-001 are both allowed today.
     case_code: str = Field(
         min_length=2,

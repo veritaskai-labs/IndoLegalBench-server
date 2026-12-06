@@ -40,7 +40,8 @@ def fake_authorize(request: Request) -> RedirectResponse:
         raise OidcExchangeFailedError("Missing OIDC authorize parameters.")
     if redirect_uri != settings.redirect_uri:
         raise OidcExchangeFailedError("redirect_uri mismatch.")
-    # TODO: auto-approves with no login UI; `sub` is attacker-chosen if fake is left on
+    # Auto-approves with no login screen, so the caller picks `sub`. Safe only because
+    # ensure_fake_oidc_allowed refuses to boot the fake IdP on staging and production.
     sub = query.get("sub") or query.get("login_hint") or DEFAULT_SUB
     code = client.issue_code(
         sub=sub,
@@ -55,7 +56,7 @@ def fake_authorize(request: Request) -> RedirectResponse:
 
 @fake_router.get("/_fake/oidc/end_session")
 def fake_end_session(post_logout_redirect_uri: str | None = None) -> RedirectResponse:
-    # TODO: ignores id_token_hint; Zitadel end_session will not
+    # Ignores id_token_hint; the real Zitadel end_session does check it.
     settings = get_settings()
     target = post_logout_redirect_uri or settings.post_logout_redirect_uri
     return RedirectResponse(url=target, status_code=302)

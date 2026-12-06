@@ -31,7 +31,8 @@ def set_session_cookie(response: Response, settings: Settings, session_id: UUID)
         httponly=True,
         samesite="lax",
         path="/",
-        secure=settings.cookie_secure,  # TODO: false on local HTTP; must be true on HTTPS
+        # False only on local HTTP; deploy/compose.yml sets COOKIE_SECURE=true (HTTPS).
+        secure=settings.cookie_secure,
         max_age=settings.absolute_session_lifetime_minutes * 60,
     )
 

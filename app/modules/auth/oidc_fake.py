@@ -22,7 +22,7 @@ DEFAULT_SUB = "111111111111111111"
 class FakeOidcClient:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
-        # TODO: process-local codes; not a real token endpoint / JWKS
+        # Codes live in this process only; enough for local login and pytest.
         self._codes: dict[str, dict[str, str]] = {}
 
     def authorization_url(
@@ -88,7 +88,7 @@ class FakeOidcClient:
         }
         if email:
             payload["email"] = email
-        # TODO: HS256 + shared secret; Zitadel uses RS256 + JWKS
+        # HS256 with a shared secret keeps the fake simple; Zitadel signs RS256 via JWKS.
         raw = jwt.encode(payload, self.settings.fake_oidc_signing_secret, algorithm="HS256")
         return TokenResult(
             sub=record["sub"],

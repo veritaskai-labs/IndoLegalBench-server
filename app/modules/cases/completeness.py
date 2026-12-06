@@ -8,7 +8,7 @@ impor melingkar dan tidak ada salinan aturan.
 import re
 from typing import Any
 
-# TODO(Klarifikasi #7): pola case_code masih sementara. PHK-001 dan phk-001
+# Klarifikasi #7: klien belum menetapkan pola case_code final. PHK-001 dan phk-001
 # sama-sama lolos. Ganti di sini saja; validation.py ikut memakainya.
 
 PLACEHOLDER_CASE_CODE_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$"
