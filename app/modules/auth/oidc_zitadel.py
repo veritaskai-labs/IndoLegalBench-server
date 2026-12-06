@@ -34,7 +34,6 @@ class ZitadelOidcClient:
         state: str,
         nonce: str,
         code_challenge: str,
-        extra_params: dict[str, str] | None = None,
     ) -> str:
         params = {
             "client_id": self.settings.zitadel_client_id,
@@ -46,8 +45,6 @@ class ZitadelOidcClient:
             "code_challenge": code_challenge,
             "code_challenge_method": "S256",
         }
-        if extra_params:
-            params.update({k: v for k, v in extra_params.items() if k not in {"sub", "email"}})
         return f"{self._issuer}/oauth/v2/authorize?{urlencode(params)}"
 
     def _discovery_doc(self, http: httpx.Client) -> dict:

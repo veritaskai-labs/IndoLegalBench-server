@@ -9,10 +9,12 @@ Validates:
 
 import uuid
 from unittest.mock import MagicMock
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 from sqlalchemy.orm import Session
 
+from app.main import app
 from app.modules.auth import service as service_module
 from app.modules.auth.models import User
 from app.modules.auth.service import AuthService
@@ -80,14 +82,36 @@ def test_service_deactivate_member_not_found(auth_service, mock_db, monkeypatch)
 # --- start_login / logout branches not reached through the HTTP tests ---
 
 
-def test_start_login_with_email_only_sends_no_sub():
+def test_start_login_sends_only_pkce_state_and_nonce_to_the_idp():
+    """SCRUM-402: the IdP alone decides who logs in, so nothing about the identity is sent."""
     oidc = MagicMock()
 
-    service_module.start_login(oidc=oidc, email="author@veritask.test")
+    service_module.start_login(oidc=oidc)
 
-    assert oidc.authorization_url.call_args.kwargs["extra_params"] == {
-        "email": "author@veritask.test"
-    }
+    assert set(oidc.authorization_url.call_args.kwargs) == {"state", "nonce", "code_challenge"}
+
+
+def test_login_ignores_sub_and_email_in_the_query(client):
+    """Edge: the old backdoor URL. If `sub`/`email` reached the IdP, anyone could pick a
+    seed identity while the fake IdP is on; they must be dropped, not forwarded."""
+    response = client.get(
+        "/auth/login",
+        params={"sub": "attacker", "email": "admin@veritask.test"},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 302
+    forwarded = parse_qs(urlparse(response.headers["location"]).query)
+    assert "sub" not in forwarded
+    assert "email" not in forwarded
+
+
+def test_login_contract_has_no_identity_parameters():
+    """SCRUM-402 AC1: `sub` and `email` are gone from openapi.json too."""
+    operation = app.openapi()["paths"]["/auth/login"]["get"]
+
+    names = {parameter["name"] for parameter in operation.get("parameters", [])}
+    assert names.isdisjoint({"sub", "email"})
 
 
 def test_logout_without_session_id_skips_the_database(mock_db):

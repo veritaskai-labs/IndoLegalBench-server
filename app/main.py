@@ -86,7 +86,7 @@ def _recover_sessions_on_startup() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # TODO(SCRUM-89): drop SQLite create_all / DEV_ZITADEL_SUB
+    # No-op unless APP_ENV=local with SQLite (see app/shared/dev_db.py).
     bootstrap_local_sqlite()
     _recover_sessions_on_startup()
     yield

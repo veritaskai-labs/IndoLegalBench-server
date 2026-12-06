@@ -1,9 +1,10 @@
-"""Local SQLite bootstrap while SCRUM-89 has no Alembic.
+"""Local SQLite bootstrap for a quick run without PostgreSQL.
 
-# TODO(SCRUM-89): remove SQLite create_all and DEV_ZITADEL_SUB; use Alembic + official seed
+Only for APP_ENV=local with a sqlite DATABASE_URL: creates the tables and the seed
+users. PostgreSQL databases use Alembic migrations instead.
 """
 
-from app.modules.auth.seeds import apply_dev_zitadel_sub, seed_users
+from app.modules.auth.seeds import seed_users
 from app.shared.config import get_settings
 from app.shared.database import Base, get_engine, get_session_factory
 
@@ -26,6 +27,5 @@ def bootstrap_local_sqlite() -> None:
     db = get_session_factory()()
     try:
         seed_users(db)
-        apply_dev_zitadel_sub(db, settings.dev_zitadel_sub)
     finally:
         db.close()

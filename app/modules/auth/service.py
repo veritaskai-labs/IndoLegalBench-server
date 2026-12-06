@@ -50,20 +50,12 @@ class LoginSuccess:
     redirect_url: str
 
 
-def start_login(
-    *, oidc: OidcClient, sub: str | None = None, email: str | None = None
-) -> LoginStart:
+def start_login(*, oidc: OidcClient) -> LoginStart:
     pending = pending_store.create(nonce=generate_nonce(), code_verifier=generate_code_verifier())
-    extra: dict[str, str] = {}
-    if sub:
-        extra["sub"] = sub
-    if email:
-        extra["email"] = email
     url = oidc.authorization_url(
         state=pending.state,
         nonce=pending.nonce,
         code_challenge=code_challenge_s256(pending.code_verifier),
-        extra_params=extra or None,
     )
     return LoginStart(authorization_url=url)
 

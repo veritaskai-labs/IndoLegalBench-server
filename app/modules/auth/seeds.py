@@ -1,8 +1,9 @@
 """In-memory test users for PBI-1 (SQLite).
 
 - Two Contributors (111…, 222…; Author and Reviewer before PBI-24), Admin, Viewer,
-  Developer AI (SCRUM-183) + one deactivated; `zitadel_sub` used by fake login (`?sub=`)
-- Not Alembic; production seed is SCRUM-89
+  Developer AI (SCRUM-183) + one deactivated; `zitadel_sub` is what the fake IdP's
+  `/_fake/oidc/authorize?sub=` picks
+- Not Alembic: staging and production users come from migrations and the admin UI
 """
 
 import uuid
@@ -97,20 +98,9 @@ SEED_USERS = (
 
 
 def seed_users(db: DbSession) -> None:
-    # TODO(SCRUM-89): production seed is Alembic, not this in-memory helper
+    # Local SQLite and pytest only. Real databases get users from Alembic and the admin UI.
     if db.query(User).count() > 0:
         return
     for user in SEED_USERS:
         db.merge(user)
-    db.commit()
-
-
-def apply_dev_zitadel_sub(db: DbSession, sub: str) -> None:
-    # TODO(SCRUM-89): drop; leftover local.db must still pick up a new User ID
-    if not sub:
-        return
-    user = db.get(User, AUTHOR_ID)
-    if user is None:
-        return
-    user.zitadel_sub = sub
     db.commit()

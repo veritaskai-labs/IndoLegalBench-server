@@ -31,7 +31,6 @@ class FakeOidcClient:
         state: str,
         nonce: str,
         code_challenge: str,
-        extra_params: dict[str, str] | None = None,
     ) -> str:
         params = {
             "client_id": self.settings.zitadel_client_id,
@@ -43,8 +42,6 @@ class FakeOidcClient:
             "code_challenge": code_challenge,
             "code_challenge_method": "S256",
         }
-        if extra_params:
-            params.update(extra_params)
         return f"/_fake/oidc/authorize?{urlencode(params)}"
 
     def issue_code(
