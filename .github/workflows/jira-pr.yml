@@ -3,11 +3,15 @@ name: Jira sync on PRs and branches
 # Subtask or task named in the branch or PR title (SCRUM-377):
 #   new branch -> In Progress, PR opened (not draft) -> In Review,
 #   merged into staging -> Done, closed without merge -> In Progress.
-# pull_request_target runs this file from staging, never from the PR branch,
-# and the reusable job never runs the PR's code.
+# pull_request, not pull_request_target: since Dec 2026 GitHub blocks
+# pull_request_target on public repositories by default (every run ended in
+# startup_failure). Secrets reach only PRs from branches of this repo (the
+# fork check below, and GitHub never gives fork PRs secrets on pull_request).
+# The reusable job checks out only scripts/jira_sync from staging, so it never
+# runs the PR's code. Guarded by tests/deployment/test_jira_pr_workflow.py.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, ready_for_review, closed]
     branches: [staging]
   create:
@@ -20,7 +24,7 @@ jobs:
   pr:
     # PRs from forks never get the secrets.
     if: >-
-      github.event_name == 'pull_request_target' &&
+      github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository
     uses: ./.github/workflows/jira-sync.yml
     with:

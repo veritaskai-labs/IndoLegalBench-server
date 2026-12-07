@@ -12,15 +12,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = (ROOT / ".github/workflows/jira-pr.yml").read_text()
-TRIGGERS = WORKFLOW.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+# YAML lines only: the header comment may name the old trigger to explain the change.
+CODE = "\n".join(line for line in WORKFLOW.splitlines() if not line.lstrip().startswith("#"))
+TRIGGERS = CODE.split("\non:", 1)[1].split("\npermissions:", 1)[0]
 
 
 def _job(name: str) -> str:
-    return WORKFLOW.split(f"\n  {name}:\n", 1)[1].split("\n\n", 1)[0]
+    return CODE.split(f"\n  {name}:\n", 1)[1].split("\n\n", 1)[0]
 
 
 def test_does_not_use_the_trigger_github_blocks_on_public_repos():
-    assert "pull_request_target" not in WORKFLOW
+    assert "pull_request_target" not in CODE
 
 
 def test_runs_on_the_pr_events_the_sync_needs_for_staging():
@@ -42,6 +44,6 @@ def test_pr_job_matches_the_new_event_and_still_skips_forks():
 
 
 def test_permissions_stay_read_only():
-    permissions = WORKFLOW.split("\npermissions:\n", 1)[1].split("\n\n", 1)[0]
+    permissions = CODE.split("\npermissions:\n", 1)[1].split("\n\n", 1)[0]
 
     assert permissions.splitlines() == ["  contents: read", "  pull-requests: read"]

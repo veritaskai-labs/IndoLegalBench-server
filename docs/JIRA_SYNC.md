@@ -39,14 +39,16 @@ Rules that keep it safe:
 | File | Repo | Trigger |
 |---|---|---|
 | `.github/workflows/jira-sync.yml` | server | reusable workflow, the only place that runs the script |
-| `.github/workflows/jira-pr.yml` | server + client | `pull_request_target` (opened, reopened, ready_for_review, closed) and `create` |
+| `.github/workflows/jira-pr.yml` | server + client | `pull_request` (opened, reopened, ready_for_review, closed) and `create` |
 | `.github/workflows/jira-deploy.yml` | server + client | `workflow_run` of "Deploy staging" |
 | `.github/workflows/jira-po-review.yml` | server only | every 30 min, and by hand (Run workflow) |
 | `scripts/jira_sync/` | server | the logic, Python standard library only; tests in `tests/scripts/test_jira_sync_*.py` |
 
-Security: `pull_request_target` runs the workflow from `staging`, and the job checks out only `scripts/jira_sync`
-from server `staging` without credentials. It never runs the PR's code, and PRs from forks are skipped, so a PR
-cannot reach the secrets.
+Security: the job checks out only `scripts/jira_sync` from server `staging` without credentials, so it never runs
+the PR's code. Secrets reach only PRs from branches of this repo: PRs from forks are skipped by the job condition,
+and GitHub never gives them secrets on `pull_request`. The trigger was `pull_request_target` until 7 Dec 2026;
+GitHub now blocks that trigger on public repositories by default, and every run ended in `startup_failure` from
+6 Dec. Guarded by `tests/deployment/test_jira_pr_workflow.py`.
 
 ## Setup (repo admin, once)
 
