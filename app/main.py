@@ -18,6 +18,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import JSONResponse
 
 from app.modules.audit import listener as audit_listener
@@ -55,6 +56,7 @@ from app.shared.security import (
     IDLE_DEADLINE_HEADER,
     IDLE_TIMEOUT_HEADER,
 )
+from app.shared.security_headers import SecurityHeadersMiddleware, docs_content_security_policy
 from app.shared.validation_errors import detail_aman
 
 settings = get_settings()
@@ -101,6 +103,8 @@ app = FastAPI(
     ),
     version="0.1.0",
     docs_url="/docs",
+    # ReDoc is a second docs UI nobody uses that loads more third-party script.
+    redoc_url=None,
     openapi_url="/openapi.json",
     lifespan=lifespan,
 )
@@ -128,6 +132,24 @@ async def request_id_middleware(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Request-ID"] = str(request.state.request_id)
     return response
+
+
+# The same Swagger page FastAPI serves at /docs, rendered once to hash its inline
+# script for the /docs CSP. tests/test_app_security_headers.py fails if they drift.
+_swagger_page = get_swagger_ui_html(
+    openapi_url=app.openapi_url,
+    title=f"{app.title} - Swagger UI",
+    oauth2_redirect_url=app.swagger_ui_oauth2_redirect_url,
+    init_oauth=app.swagger_ui_init_oauth,
+    swagger_ui_parameters=app.swagger_ui_parameters,
+)
+
+# Added last, so it is the outermost app middleware: CORS preflights, 404s and
+# exception-handler responses all pass through it (OWASP A05, ZAP 7 Dec 2026).
+app.add_middleware(
+    SecurityHeadersMiddleware,
+    path_policies={"/docs": docs_content_security_policy(_swagger_page.body.decode())},
+)
 
 
 @app.exception_handler(DomainError)
