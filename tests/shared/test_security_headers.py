@@ -5,10 +5,16 @@ app, so these tests need no database and no login. The real app is covered in
 tests/test_app_security_headers.py.
 """
 
+import asyncio
 import base64
 import hashlib
 
 import pytest
+from starlette.applications import Starlette
+from starlette.responses import JSONResponse, PlainTextResponse, StreamingResponse
+from starlette.routing import Route
+from starlette.testclient import TestClient
+
 from app.shared.security_headers import (
     API_CONTENT_SECURITY_POLICY,
     SecurityHeadersMiddleware,
@@ -16,10 +22,6 @@ from app.shared.security_headers import (
     headers_for,
     inline_script_hashes,
 )
-from starlette.applications import Starlette
-from starlette.responses import JSONResponse, PlainTextResponse, StreamingResponse
-from starlette.routing import Route
-from starlette.testclient import TestClient
 
 EXPECTED_BASE = {
     "X-Content-Type-Options": "nosniff",
@@ -176,7 +178,8 @@ def test_middleware_uses_the_path_policy():
     _assert_all_headers(response, policy="default-src 'self'")
 
 
-async def test_middleware_passes_non_http_scopes_through_untouched():
+def test_middleware_passes_non_http_scopes_through_untouched():
+    """Lifespan and websocket messages are not responses: no headers, no change."""
     calls = []
 
     async def inner(scope, receive, send):
@@ -189,7 +192,7 @@ async def test_middleware_passes_non_http_scopes_through_untouched():
         sent.append(message)
 
     middleware = SecurityHeadersMiddleware(inner, path_policies={})
-    await middleware({"type": "lifespan"}, None, send)
+    asyncio.run(middleware({"type": "lifespan"}, None, send))
 
     assert calls == ["lifespan"]
     assert sent == [{"type": "lifespan.startup.complete"}]

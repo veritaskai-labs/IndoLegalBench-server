@@ -26,4 +26,5 @@ USER appuser
 EXPOSE 8000
 
 # Migrations deliberately do not run here. See the README.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# --no-server-header: do not announce "server: uvicorn" (ZAP 7 Dec 2026, OWASP A05).
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-server-header"]
